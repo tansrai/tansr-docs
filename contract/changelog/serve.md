@@ -10,6 +10,38 @@
 (sdk 面见 `packages/sdk/CHANGELOG.md`)。版本号 = `packages/server/package.json`(包目录 `server`,发布名 `@tansr/serve`);
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.6.0 之前的历史见 git(`git log -- packages/server`)。
 
+## 0.17.0 — 2026-11-28
+
+已发布（源码 `b4b24250`，npm `@tansr/serve@0.17.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.17.0.md`](../../doc/release/serve-0.17.0.md)）。相对 `@tansr/serve@0.16.4` 公共导出集 **+0 / −0 / ~0**（根入口 563 项、子入口 274 项，合计 837 项），会话合同 `MANIFEST` 升至 revision 15、统一 API `api-manifest` 升至 revision 22；因纳入 contract-v0.31 新增终态原因 `overloaded` 与并发容量控制语义调整，按 0.x 规则推进 minor 至 0.17.0。
+
+- **自适应容量降额下限、健康回升步长与算力 2 拍防抖（CONC-01 K37，`c1e22303` / `d99f6e39`）**：非严重 `pressure` 窗口下对非控制余量缩放 `httpLimit` 并保留至少 1 条余量，`sseLimit` 不再塌零（`critical` 仍清零仅保留 `controlReserve`）；限额低于 `baseline = min(seed, ceiling)` 时，健康窗口无条件按 `+ceil(baseline / 4)` 分步回升，消除低载棘轮滞留，越过 `seed` 扩额仍严格需求门控；算力压力（ELD / ELU / CPU）启用 2 拍防抖，内存压力与 `critical` 仍单拍即刻生效。**对你意味着**：瞬时算力尖刺不再把并发 SSE 压塌，过载恢复至基线容量更快更平稳，无需调整既有配置。**迁移**：无。
+- **轮内容量拒绝终止原因 `overloaded`（CONC-01 P-K17-4，contract-v0.31，`d99f6e39` / `4e68d078`）**：`serve-session` 模型调用前若触发确定未执行的存储容量拒绝，向内核显式标记容量拒绝，使事件流产出 `turn.aborted{ reason: 'overloaded' }` 而非 `internal_error`（不受 `overloadWire` 开关门控；不改变 K17 原提交退避重放与 `reconciliation_required` 语义）；会话合同 `MANIFEST` 更新至 revision 15，`api-manifest` 更新至 revision 22。**对你意味着**：消费 `/v2` 或 `/api` 事件流的客户端可将轮内容量过载终止与内部异常明确区分。**迁移**：对 `turn.aborted.reason` 做封闭枚举的客户端须容忍新值 `'overloaded'`。
+- **内嵌 `@tansr/kernel` MEMOPT 记忆治理升级与宿主缺陷修复（MEMOPT-01~04 / DEBT-W1，`1b406ab3`）**：同步纳入二档主题索引增量签名、BM25 稀有度标定与候选缓存、固化压力读数与冷却；修复远端执行设备上下文透传与平台记忆晋升装载问题。无盘 Serve 契约（`PST-SERVE-01`）与 47 项 `SERVE_RUNTIME_ENV` 环境变量零变化。**对你意味着**：升级即获更稳定的多租户记忆召回与设备上下文行为。**迁移**：无。
+
+## 0.16.4 — 2026-11-22
+
+已发布（源码 `91fb2b7d`，npm `@tansr/serve@0.16.4` dist-tag `latest`；正式回执见 [`doc/release/serve-0.16.4.md`](../../doc/release/serve-0.16.4.md)）。相对 `@tansr/serve@0.16.3` 公共导出集 **+0 / −0 / ~0**（837 个导出、会话合同 MANIFEST revision 14 与统一 API manifest revision 21 全部零变化；按 0.x 规则为 patch 0.16.4）。
+
+- **内嵌 `@tansr/providers` TWP 系统提示缓存断点上限归并（LATOPT-04）**：同步纳入 `packages/providers/src/twp/wire.ts` 对超过 3 个系统提示 `cacheControl` 断点的自动归并逻辑，为工具定义预留第 4 个断点预算并与 `tansr-api` 网关协同保持 Anthropic 提示词缓存稳定命中。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve` 在多段系统提示场景下避免断点超限导致的缓存穿透或上游 400；无盘契约（`PST-SERVE-01`）、HTTP/SSE 合同与 `SERVE_RUNTIME_ENV` 零变化。**迁移**：无。
+
+## 0.16.3 — 2026-11-21
+
+已发布（源码 `8acab28a`，npm `@tansr/serve@0.16.3` dist-tag `latest`；正式回执见 [`doc/release/serve-0.16.3.md`](../../doc/release/serve-0.16.3.md)）。相对 `@tansr/serve@0.16.2` 公共导出集 **+0 / −0 / ~0**（837 个导出、会话合同 MANIFEST revision 14 与统一 API manifest revision 21 全部零变化；按 0.x 规则为 patch 0.16.3）。
+
+- **修复多租户 Serve 压缩路径事件循环 ReDoS 阻塞风险（内嵌 `@tansr/kernel`）**：消除 `ContextManager` / `AnchorRegistry.collect` 默认压缩路径中 `REVOCATION_EN_RE` 在对抗性长空白输入下的 O(N³) 回溯（5,000 空格由 >30 秒卡死降至 <1 毫秒），同步将围栏闭合行判定与内联反引号掩码线性化为严格 O(N)，并消除结构化记忆提取 `stripEntrySourceTagSuffix` 的 O(N²) 回溯风险。**对你意味着**：强烈建议所有 `@tansr/serve@0.16.2` 生产多租户部署立即升级至 `0.16.3`，防止单个恶意会话输入触发压缩阶段同步阻塞全进程事件循环；无盘契约（`PST-SERVE-01`）、HTTP/SSE 合同与 `SERVE_RUNTIME_ENV` 零变化。**迁移**：无。
+
+## 0.16.2 — 2026-11-20
+
+已发布（源码 `75ed3c85`，npm `@tansr/serve@0.16.2` dist-tag `latest`；正式回执见 [`doc/release/serve-0.16.2.md`](../../doc/release/serve-0.16.2.md)）。相对 `@tansr/serve@0.16.1` 公共导出集 **+0 / −0 / ~0**（837 个导出、会话合同 MANIFEST revision 14 与统一 API manifest revision 21 全部零变化；按 0.x 规则为 patch 0.16.2）。
+
+- **内嵌 `@tansr/kernel` 与 `@tansr/providers` 升级至 CTXMEM 运行时（CTXMEM-01~06 / CTXMEM-08）**：同步纳入系统提示稳态前缀分层与 Anthropic system 断点合并、自适应工具结果衰减滞回与 `CacheWasteTracker` 缓存浪费归因、统一 CJK BM25 记忆检索与 Tier 2 热刷新（含代码锚点失活校验）、结构化轻量记忆提取合入与负反馈跟踪、容量型 `autoDream` 固化门、非破坏性 `ContextEdit` 投影层与结构化 handoff 工作态、以及子代理受控记忆提报通道。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve --v2 --host-module` 部署升级即获上述上下文与记忆治理优化；无盘 Serve 契约（`PST-SERVE-01`）、`/api` / `/v2` / `/v3` HTTP 与 SSE 合同及 47 项 `SERVE_RUNTIME_ENV` 环境变量零变化。**迁移**：无。
+
+## 0.16.1 — 2026-11-20
+
+已发布（源码 `ea0a129d`，npm `@tansr/serve@0.16.1` dist-tag `latest`；正式回执见 [`doc/release/serve-0.16.1.md`](../../doc/release/serve-0.16.1.md)）。相对 `@tansr/serve@0.16.0` 公共导出集 **+0 / −0 / ~0**（837 个导出、会话合同 MANIFEST revision 14 与统一 API manifest revision 21 全部零变化；按 0.x 规则为 patch 0.16.1）。
+
+- **内嵌 `@tansr/kernel` 与 `@tansr/providers` 升级至 PI-OPT 运行时**：同步纳入辅助请求（压缩/裁决/记忆提取）零提示词缓存写与 TWP 亲和键隔离、动态工具前缀缓存断点保活、Split-Turn 超长单轮前缀保护、双水位非阻塞后台预压缩、`AgentControl`（`status`/`steer`/`stop`/`release`）与 `Task` 的 `chain`/`tasks` 子代理编排、BM25 延迟工具检索 `ToolSearch`、`structuredData` 双通道与隔离 Worker+VM Codemode 沙箱、任意节点 LCA 分支探索摘要、以及托管式 `afterRun` 写后验证钩子。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve --v2 --host-module` 部署升级即获上述上下文与子代理运行时能力；无盘 Serve 契约（`PST-SERVE-01`）保持零本地落盘（常驻子代理子卷在无盘模式下不落本地文件），`/api` / `/v2` / `/v3` HTTP 与 SSE 合同及 47 项 `SERVE_RUNTIME_ENV` 环境变量零变化。**迁移**：无。
+
 ## 0.16.0 — 2026-11-16
 
 已发布（源码 `f2ac2412`，npm `@tansr/serve@0.16.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.16.0.md`](../../doc/release/serve-0.16.0.md)）。相对 `@tansr/serve@0.15.1` 导出集实测 **+303 / −4 / ~59**（本版 837 个导出，会话合同 MANIFEST revision 14、统一 API manifest revision 21），汇集 MODEL-ROLE 模型角色与双槽裁决、PST-SERVE 无盘双模式托管交接、STO-01 新布局会话持久化、AOR 自适应容量控制与 CONC-01 多用户并发过载治理。

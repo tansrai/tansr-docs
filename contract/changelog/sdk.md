@@ -9,6 +9,40 @@
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.11.0 之前的历史见 git(`git log -- packages/sdk`)。
 `tansr` 命令行 / `serve` 宿主面分别见仓根 `CHANGELOG.md` 与 `packages/server/CHANGELOG.md`(三包同律,`doc/release/README.md`)。
 
+## 0.23.0 — 2026-11-28
+
+已发布（源码 `b4b24250`，npm `@tansr/sdk@0.23.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.23.0.md`](../../doc/release/sdk-0.23.0.md)）。相对 `@tansr/sdk@0.22.2` 导出集实测 **+0 / −0 / ~3**（根入口 640 项、`./extensions` 50 项，合计 690 项；`MemoryConsolidationHost`、`MemoryRecallLifecycle`、`MemoryRecallLifecycleOptions` 签名更新），按 0.x 规则推进 minor。
+
+- **记忆召回生命周期轻量失效、锚点校验与准入统计（MEMOPT-01~04，`2b8db155` / `5344d4ad` / `54ae15d5` / `202275a3` / `9c533722`）**：`MemoryRecallLifecycle` 新增 `invalidateTopicIndex()`（写后轻量刷新主题索引并传播至子生命周期，不换代、不清正文去重、不中止在飞选择）与 `recallAdmissionStats()`（只读暴露路径召回准入账本统计）；`MemoryRecallLifecycleOptions` 新增可选 `anchorVerification` 开关与 `recall.pathExists` 探测钩子，并在 SDK 记忆写后改走轻量刷新；`MemoryConsolidationHost` 新增可选 `readPressure(input)` 供宿主提供容量型固化压力读数（缺席或返回 `null` 时自动退回纯周期门）；内嵌 `@tansr/kernel` 同步升级二档主题索引增量签名与有界读取、BM25 稀有度标定/去索引精排/候选缓存与失活降权，以及固化冷却与观测缝。**对你意味着**：既有只读/读写调用方零破坏，按需接入轻量刷新、准入统计与宿主压力读数即可显著降低长会话记忆索引重建与召回开销。**迁移**：自定义实现 `MemoryRecallLifecycle` / `MemoryConsolidationHost` 的宿主重新类型检查即可（`readPressure`、`anchorVerification`、`pathExists` 均为可选，`invalidateTopicIndex` / `recallAdmissionStats` 由内核工厂提供）。
+- **轮内容量拒绝终止原因 `overloaded`（CONC-01 P-K17-4，contract-v0.31，`d99f6e39` / `4e68d078`）**：随包同步会话合同 `MANIFEST` 至 revision 15，内嵌 `@tansr/kernel` 识别显式标记的确定未执行容量拒绝（不穿透任意 `cause` 链），终止回合时发出 `turn.aborted{ reason: 'overloaded' }` 并累增 `capacityRejections` 指标，不再误记为 `internal_error`。**对你意味着**：消费会话事件的宿主可将 `overloaded` 与内部故障区分开处理。**迁移**：对 `TerminalReason` 做穷尽分支的调用方补齐 `'overloaded'`。
+
+## 0.22.2 — 2026-11-22
+
+已发布（源码 `91fb2b7d`，npm `@tansr/sdk@0.22.2` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.22.2.md`](../../doc/release/sdk-0.22.2.md)）。相对 `@tansr/sdk@0.22.1` 导出集 **+0 / −0 / ~0**（根入口 640 项、`./extensions` 50 项，合计 690 项零变化；按 0.x 规则为 patch 0.22.2）。
+
+- **内嵌 `@tansr/providers` TWP 系统提示缓存断点上限归并（LATOPT-04）**：当系统提示分段携带超过 3 个 `cacheControl` 断点时，`packages/providers/src/twp/wire.ts` 自动按预算归并多余系统断点（严格保留 ≤ 3 个系统断点并预留 1 个工具定义断点，配合服务端网关满足 Anthropic ≤ 4 总断点上限）。**对你意味着**：通过 SDK 走托管 TWP 通道组合多层系统提示与大量工具时，不再因断点超限导致上游拒绝或缓存失效，既有 API 与类型零变化。**迁移**：无。
+
+## 0.22.1 — 2026-11-21
+
+已发布（源码 `8acab28a`，npm `@tansr/sdk@0.22.1` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.22.1.md`](../../doc/release/sdk-0.22.1.md)）。相对 `@tansr/sdk@0.22.0` 导出集 **+0 / −0 / ~0**（根入口 640 项、`./extensions` 50 项，合计 690 项零变化；按 0.x 规则为 patch 0.22.1）。
+
+- **内嵌 `@tansr/kernel` 并发安全与 ReDoS 紧急修复**：消除 `anchor-layer` 英文撤销正则的 O(N³) 回溯风险与 `memory-structured-extraction` 溯源尾缀去重正则的 O(N²) 回溯风险，并将围栏闭合行判定与内联反引号掩码线性化为严格 O(N)，同时保持中英文撤销、嵌套反引号与溯源尾缀去重语义完全一致。**对你意味着**：多会话宿主或嵌入式 SDK 进程在压缩含极端空白/反引号的用户输入时不再阻塞 Node.js 事件循环，既有 API 与类型零变化。**迁移**：无。
+
+## 0.22.0 — 2026-11-20
+
+已发布（源码 `75ed3c85`，npm `@tansr/sdk@0.22.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.22.0.md`](../../doc/release/sdk-0.22.0.md)）。相对 `@tansr/sdk@0.21.0` 导出集实测 **+0 / −0 / ~4**（根入口 640 项、`./extensions` 50 项，合计 690 项；`HandoffSessionOptions` 与 `HandoffSessionResult` 在根入口与 `./extensions` 同步新增可选 `workState` 字段；按 0.x 规则推进 minor 至 0.22.0）。
+
+- **SDK `handoffSession` 结构化工作态扩展（CTXMEM-08）**：`HandoffSessionOptions` 与 `HandoffSessionResult`（根入口与 `./extensions` 同步）新增可选 `workState` 字段，支持在跨会话交接时传入并回读显式锚点（`pinnedAnchors`）与未完成待办（`openTodos`），已完成与已取消待办按内核口径在迁移时自动剥离且不改写源会话历史。**对你意味着**：SDK 与 Electron 宿主在程序化 `/handoff` 流程中可端到端保留工作态，现有不传 `workState` 的调用方完全兼容。**迁移**：无；如需消费 `result.workState`，重新类型检查即可。
+- **内嵌 `@tansr/kernel` 与 `@tansr/providers` CTXMEM 运行时全量升级（CTXMEM-01~06 / CTXMEM-08）**：随包纳入系统提示稳态前缀分层与 Anthropic system 断点合并、自适应工具结果衰减滞回与 `CacheWasteTracker` 缓存浪费归因、统一 CJK BM25 记忆检索与 Tier 2 热刷新（含代码锚点失活校验）、结构化轻量记忆提取合入与负反馈跟踪、容量型 `autoDream` 固化门、非破坏性 `ContextEdit` 投影层与锚点抗误提、以及子代理受控记忆提报通道（子代理提案经宿主审核合入，零越权写盘）。**对你意味着**：升级即获上下文缓存效率、记忆召回精度与多代理记忆隔离升级，既有权限边界与协议合同零放宽。**迁移**：无。
+
+## 0.21.0 — 2026-11-20
+
+已发布（源码 `ea0a129d`，npm `@tansr/sdk@0.21.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.21.0.md`](../../doc/release/sdk-0.21.0.md)）。相对 `@tansr/sdk@0.20.1` 导出集实测 **+16 / −0 / ~5**（根入口 630 → 640，`./extensions` 44 → 50，合计 690 项；按 0.x 规则推进 minor 至 0.21.0）。
+
+- **新增跨会话交接 API `handoffSession` / `buildHandoffSeedMessage` / `readHandoffProvenance`（PI-OPT P2-CTX-2）**：根入口新增 `handoffSession`、`buildHandoffSeedMessage`、`readHandoffProvenance`、`HANDOFF_PROVENANCE_TAG` 与 `HandoffSessionOptions` / `HandoffSessionResult` / `HandoffDraftReviewInput` / `HandoffDraftReviewResult` / `HandoffFileInventory` / `HandoffProvenance`（同步再导出至 `./extensions`）；同时 `./extensions` 的 `RestoreWithBranchSummaryOptions` / `RestoreWithBranchSummaryResult` 扩展任意节点 LCA 分支探索摘要恢复能力。**对你意味着**：SDK 与 Electron 宿主可在程序化流程中将长会话结构化交接至全新会话并保留可审计溯源元数据，且不改写既有历史卷。**迁移**：无；使用 `RestoreWithBranchSummary*` 的调用方重新类型检查即可。
+- **公共类型加法与工具双通道（PI-OPT P0-CTX-2 / P1-CTX-3 / P1-CTX-2 / P2-CTX-1）**：`QueryCompactionOptions` 新增后台预压缩与 Split-Turn 可选配置；`Tool` 与 `ToolResult` 新增可选 `deferred`（BM25 延迟发现元数据）与 `structuredData`（双通道结构化输出，供隔离 Codemode 沙箱直接消费而不冗余占满文本上下文）。**对你意味着**：现有 `defineTool`、`createSession` 与 `query` 调用零破坏，Electron 主进程完整 SDK / IPC 装配方式保持不变。**迁移**：无。
+- **内嵌 kernel / providers 运行时升级（PI-OPT P0-CTX-1 / P1-CTX-1 / P0-SUB-1 / P1-SUB-1 / P2-SUB-1）**：随包纳入辅助请求零缓存写与 TWP 亲和键隔离、动态工具前缀缓存断点保活、Split-Turn 超长单轮保护、双水位非阻塞后台预压缩、常驻子代理 `AgentControl`（`status`/`steer`/`stop`/`release`）与 `Task` 的 `chain`/`tasks` 编排、常驻子代理持久化子卷与 `restartLimit` 熔断，以及托管式 `afterRun` 写后验证钩子；既有 `MAX_SUBAGENT_DEPTH = 2`、四线压缩阈值、权限硬边界与冻结协议合同均零放宽。**对你意味着**：升级即获上下文成本与子代理可控性优化。**迁移**：无。
+
 ## 0.20.1 — 2026-11-16
 
 已发布（源码 `f977e64a`，npm `@tansr/sdk@0.20.1` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.20.1.md`](../../doc/release/sdk-0.20.1.md)；相对 `0.20.0` 导出集 0 增删改，本版 674 个导出）：

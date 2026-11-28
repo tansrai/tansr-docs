@@ -13300,13 +13300,13 @@
     },
     "/admin/v1/model-catalog/{id}/pool/{memberId}/test": {
       "post": {
-        "summary": "池成员探活(ADMIN_OPS):GET {baseUrl}/models(凭据逐成员解出,零真金,体不消费;经出网 guard);成败恒 200 {ok, status?, latencyMs, reason?};恒审计 model_pool_member.test;凭据值恒不入响应 / 日志",
+        "summary": "池成员探活(ADMIN_OPS):GET {baseUrl}/models(凭据逐成员解出,零真金;非 2xx 本地判 safe 分类码,体恒不入日志;经出网 guard);成败恒 200 {ok, status?, latencyMs, classification?, reason?};恒审计 model_pool_member.test;凭据值恒不入响应 / 日志",
         "tags": [
           "admin"
         ],
         "responses": {
           "200": {
-            "description": "{ok, status?, latencyMs, reason?}",
+            "description": "{ok, status?, latencyMs, classification?, reason?}",
             "content": {
               "application/json": {
                 "schema": {
@@ -13331,7 +13331,7 @@
     },
     "/admin/v1/model-catalog/{id}/pool/{memberId}/reset-health": {
       "post": {
-        "summary": "手动清成员健康态(ADMIN_OPS;DEL 冷却 / 连败键即时复活,不等半开窗);审计 model_pool_member.reset_health",
+        "summary": "手动清成员健康态(ADMIN_OPS;DEL 成员冷却/连败键及同端点快速冷却键即时复活,不等半开窗);审计 model_pool_member.reset_health",
         "tags": [
           "admin"
         ],
@@ -24016,7 +24016,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ supplier:{id}, reachable, latencyMs, auth: ok|rejected|unknown, status?, models?: string[]（≤ 200）, error?: {code: base_url_missing|credential_missing|egress_blocked|timeout|network|auth_rejected|upstream_status|bad_response, message(固定文案)} }",
+            "description": "{ supplier:{id}, reachable, latencyMs, auth: ok|rejected|unknown, status?, callClassification?, models?: string[]（≤ 200）, error?: {code, message(固定文案)}, management?: { plane, ok, reachable, auth, latencyMs, status?, totalCount?, diagnostic?, error? } }",
             "content": {
               "application/json": {
                 "schema": {
@@ -24058,6 +24058,18 @@
                       "type": "integer",
                       "description": "上游 HTTP 状态(到达时在场)"
                     },
+                    "callClassification": {
+                      "type": "string",
+                      "enum": [
+                        "account_overdue",
+                        "auth_invalid",
+                        "permission_denied",
+                        "rate_limited",
+                        "upstream_unavailable",
+                        "http_error"
+                      ],
+                      "description": "调用面非 2xx 时的闭集安全诊断分类(不含上游原文)"
+                    },
                     "models": {
                       "type": "array",
                       "items": {
@@ -24087,6 +24099,78 @@
                         },
                         "message": {
                           "type": "string"
+                        }
+                      }
+                    },
+                    "management": {
+                      "type": "object",
+                      "required": [
+                        "plane",
+                        "ok",
+                        "reachable",
+                        "auth",
+                        "latencyMs"
+                      ],
+                      "properties": {
+                        "plane": {
+                          "type": "string",
+                          "enum": [
+                            "ucloud_management",
+                            "bailian_management"
+                          ]
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "reachable": {
+                          "type": "boolean"
+                        },
+                        "auth": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "rejected",
+                            "unknown"
+                          ]
+                        },
+                        "latencyMs": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "status": {
+                          "type": "integer"
+                        },
+                        "totalCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "diagnostic": {
+                          "$ref": "#/components/schemas/SupplierCollectionDiagnostic"
+                        },
+                        "error": {
+                          "type": "object",
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "base_url_missing",
+                                "credential_missing",
+                                "egress_blocked",
+                                "timeout",
+                                "network",
+                                "auth_rejected",
+                                "upstream_status",
+                                "bad_response"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -30564,13 +30648,28 @@
           "source",
           "code",
           "action",
-          "status",
-          "retCode"
+          "status"
         ],
         "properties": {
           "source": {
-            "const": "ucloud_management",
-            "type": "string"
+            "anyOf": [
+              {
+                "const": "ucloud_management",
+                "type": "string"
+              },
+              {
+                "const": "ucloud_call",
+                "type": "string"
+              },
+              {
+                "const": "bailian_management",
+                "type": "string"
+              },
+              {
+                "const": "bailian_call",
+                "type": "string"
+              }
+            ]
           },
           "code": {
             "anyOf": [
@@ -30589,6 +30688,30 @@
               {
                 "const": "permission_denied",
                 "type": "string"
+              },
+              {
+                "const": "account_overdue",
+                "type": "string"
+              },
+              {
+                "const": "auth_invalid",
+                "type": "string"
+              },
+              {
+                "const": "rate_limited",
+                "type": "string"
+              },
+              {
+                "const": "upstream_unavailable",
+                "type": "string"
+              },
+              {
+                "const": "http_error",
+                "type": "string"
+              },
+              {
+                "const": "business_error",
+                "type": "string"
               }
             ]
           },
@@ -30600,6 +30723,18 @@
               },
               {
                 "const": "GetUFSquareModelPrices",
+                "type": "string"
+              },
+              {
+                "const": "ListUcloudCallableModels",
+                "type": "string"
+              },
+              {
+                "const": "ListBailianModels",
+                "type": "string"
+              },
+              {
+                "const": "ListBailianCallableModels",
                 "type": "string"
               }
             ]
@@ -30822,13 +30957,28 @@
               "source",
               "code",
               "action",
-              "status",
-              "retCode"
+              "status"
             ],
             "properties": {
               "source": {
-                "const": "ucloud_management",
-                "type": "string"
+                "anyOf": [
+                  {
+                    "const": "ucloud_management",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ucloud_call",
+                    "type": "string"
+                  },
+                  {
+                    "const": "bailian_management",
+                    "type": "string"
+                  },
+                  {
+                    "const": "bailian_call",
+                    "type": "string"
+                  }
+                ]
               },
               "code": {
                 "anyOf": [
@@ -30847,6 +30997,30 @@
                   {
                     "const": "permission_denied",
                     "type": "string"
+                  },
+                  {
+                    "const": "account_overdue",
+                    "type": "string"
+                  },
+                  {
+                    "const": "auth_invalid",
+                    "type": "string"
+                  },
+                  {
+                    "const": "rate_limited",
+                    "type": "string"
+                  },
+                  {
+                    "const": "upstream_unavailable",
+                    "type": "string"
+                  },
+                  {
+                    "const": "http_error",
+                    "type": "string"
+                  },
+                  {
+                    "const": "business_error",
+                    "type": "string"
                   }
                 ]
               },
@@ -30858,6 +31032,18 @@
                   },
                   {
                     "const": "GetUFSquareModelPrices",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ListUcloudCallableModels",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ListBailianModels",
+                    "type": "string"
+                  },
+                  {
+                    "const": "ListBailianCallableModels",
                     "type": "string"
                   }
                 ]
@@ -32570,13 +32756,28 @@
                   "source",
                   "code",
                   "action",
-                  "status",
-                  "retCode"
+                  "status"
                 ],
                 "properties": {
                   "source": {
-                    "const": "ucloud_management",
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "const": "ucloud_management",
+                        "type": "string"
+                      },
+                      {
+                        "const": "ucloud_call",
+                        "type": "string"
+                      },
+                      {
+                        "const": "bailian_management",
+                        "type": "string"
+                      },
+                      {
+                        "const": "bailian_call",
+                        "type": "string"
+                      }
+                    ]
                   },
                   "code": {
                     "anyOf": [
@@ -32595,6 +32796,30 @@
                       {
                         "const": "permission_denied",
                         "type": "string"
+                      },
+                      {
+                        "const": "account_overdue",
+                        "type": "string"
+                      },
+                      {
+                        "const": "auth_invalid",
+                        "type": "string"
+                      },
+                      {
+                        "const": "rate_limited",
+                        "type": "string"
+                      },
+                      {
+                        "const": "upstream_unavailable",
+                        "type": "string"
+                      },
+                      {
+                        "const": "http_error",
+                        "type": "string"
+                      },
+                      {
+                        "const": "business_error",
+                        "type": "string"
                       }
                     ]
                   },
@@ -32606,6 +32831,18 @@
                       },
                       {
                         "const": "GetUFSquareModelPrices",
+                        "type": "string"
+                      },
+                      {
+                        "const": "ListUcloudCallableModels",
+                        "type": "string"
+                      },
+                      {
+                        "const": "ListBailianModels",
+                        "type": "string"
+                      },
+                      {
+                        "const": "ListBailianCallableModels",
                         "type": "string"
                       }
                     ]
@@ -33088,13 +33325,28 @@
                       "source",
                       "code",
                       "action",
-                      "status",
-                      "retCode"
+                      "status"
                     ],
                     "properties": {
                       "source": {
-                        "const": "ucloud_management",
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "const": "ucloud_management",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ucloud_call",
+                            "type": "string"
+                          },
+                          {
+                            "const": "bailian_management",
+                            "type": "string"
+                          },
+                          {
+                            "const": "bailian_call",
+                            "type": "string"
+                          }
+                        ]
                       },
                       "code": {
                         "anyOf": [
@@ -33113,6 +33365,30 @@
                           {
                             "const": "permission_denied",
                             "type": "string"
+                          },
+                          {
+                            "const": "account_overdue",
+                            "type": "string"
+                          },
+                          {
+                            "const": "auth_invalid",
+                            "type": "string"
+                          },
+                          {
+                            "const": "rate_limited",
+                            "type": "string"
+                          },
+                          {
+                            "const": "upstream_unavailable",
+                            "type": "string"
+                          },
+                          {
+                            "const": "http_error",
+                            "type": "string"
+                          },
+                          {
+                            "const": "business_error",
+                            "type": "string"
                           }
                         ]
                       },
@@ -33124,6 +33400,18 @@
                           },
                           {
                             "const": "GetUFSquareModelPrices",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ListUcloudCallableModels",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ListBailianModels",
+                            "type": "string"
+                          },
+                          {
+                            "const": "ListBailianCallableModels",
                             "type": "string"
                           }
                         ]

@@ -34,9 +34,12 @@ const dts = readFileSync(join(root, 'contract', SOURCE), 'utf8');
  * tansr-cli@b0ffc9e6 再 vendor(2026-11-16;sdk 0.20.0 / 0.20.1 已发)新增 11 值 + 32 类型 = 630,零删除:
  *   - 原 0.20.0 候选 6 项模型角色类型已随 0.20.0 正式发布,并新增 spill / 记忆召回生命周期 / 请求测量观察 / 文件会话存储与迁移导出;
  *   - 页数超过 600 后按 DS-16 派单改合页形:Variable(85 项)与 Reference(1 项)合入 sdk/api/index.md,独立成员页 544 + 总览 1 = 545 页(<= 600 阈值不动)。
+ * tansr-cli@085b6f4d 再 vendor(2026-11-29;sdk 0.21.0–0.23.0 已发)新增 4 值 + 6 类型 = 640,零删除:
+ *   - 0.21.0 新增跨会话交接导出:值 4 项(HANDOFF_PROVENANCE_TAG / buildHandoffSeedMessage / handoffSession / readHandoffProvenance)
+ *     与类型 6 项(HandoffDraftReviewInput / HandoffDraftReviewResult / HandoffFileInventory / HandoffProvenance / HandoffSessionOptions / HandoffSessionResult)。
  */
-export const EXPECTED_EXPORTS = 630;
-export const EXPECTED_EXPORT_SPLIT = { values: 223, types: 407 };
+export const EXPECTED_EXPORTS = 640;
+export const EXPECTED_EXPORT_SPLIT = { values: 227, types: 413 };
 /** 0.20.0 候选(未发布)新增的 6 个类型导出;与上游 exports.snapshot.json v0.10.3 → HEAD 的 +6 逐名对表 */
 export const UNRELEASED_MODEL_ROLE_TYPES = Object.freeze([
   'AppBundleAdjudicatorPolicies', 'AppBundleModelRole', 'AppBundleModelRoleRevision', 'AppBundleModelRoleSelection', 'AppBundleModelRoles', 'PlatformRoleModel',
@@ -49,7 +52,7 @@ function fm(content) {
   return { fields: lines.slice(1, end), afterLine: lines[end + 1], body: lines.slice(end + 2).join('\n') };
 }
 
-test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 630(值223 · 类型407)', () => {
+test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 640(值227 · 类型413)', () => {
   const c = countExports(dts);
   assert.deepEqual(c, { ...EXPECTED_EXPORT_SPLIT, total: EXPECTED_EXPORTS });
   const valueExports = dts.match(/^export \{ ([^}]+) \};$/m)?.[1].split(',').map((name) => name.trim());

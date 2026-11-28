@@ -1442,7 +1442,7 @@ declare const EventEnvelopeSchema: z.ZodObject<{
 /** 事件包络(EventEnvelopeSchema 推导)。 */
 type EventEnvelope = z.infer<typeof EventEnvelopeSchema>;
 /** 一轮查询的终止原因词表:正常完成、各类上限触顶、模型错误、中断 / 超时 / 关停、hook 阻断等。 */
-declare const TerminalReasonSchema: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone"]>;
+declare const TerminalReasonSchema: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
 /** 一轮查询的终止原因(TerminalReasonSchema 推导)。 */
 type TerminalReason = z.infer<typeof TerminalReasonSchema>;
 /**
@@ -1733,22 +1733,22 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     type: "turn.started";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.completed">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.aborted">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.error">;
     scope: z.ZodString;
@@ -1766,9 +1766,12 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
      * 结构化事实位(contract-v0.26;加法可选键):scope='model' 时
      * = IR error 事件 `detail` 透传(providers 自服务端信封带出的机器可判事实;首个取值
      * `{ scope: 'plan' }` = 平台套餐配额拒绝,与 HTTP 面 `error.detail.scope`
-     * 同键同值)。三端 reducer 归约:`recoverable:true` → `SessionNotice.detail`,失败形 →
-     * `ErrorView.detail`;端侧 `ErrorEnvelope.scope` 取值器同一读法。缺席 = 无附加事实
-     * (既有事件体字节零变)。值恒不含 endUser 身份 / 令牌 / 内部 id。
+     * 同键同值);scope='kernel' 且 errorKind='overloaded' 时(contract-v0.31 / P-K17-4)
+     * = 轮内确定未执行的容量拒绝事实(RFC-CONC-1 登记白名单 `{ scope, reason }`,如
+     * `{ scope: 'storage', reason: 'storage_capacity_exceeded' }`)。三端 reducer 归约:
+     * `recoverable:true` → `SessionNotice.detail`,失败形 → `ErrorView.detail`;端侧
+     * `ErrorEnvelope.scope` 取值器同一读法。缺席 = 无附加事实(既有事件体字节零变)。
+     * 值恒不含 endUser 身份 / 令牌 / 内部 id。
      */
     detail: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }, "strip", z.ZodTypeAny, {
@@ -2781,22 +2784,22 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
     type: "turn.started";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.completed">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.aborted">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.error">;
     scope: z.ZodString;
@@ -2814,9 +2817,12 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
      * 结构化事实位(contract-v0.26;加法可选键):scope='model' 时
      * = IR error 事件 `detail` 透传(providers 自服务端信封带出的机器可判事实;首个取值
      * `{ scope: 'plan' }` = 平台套餐配额拒绝,与 HTTP 面 `error.detail.scope`
-     * 同键同值)。三端 reducer 归约:`recoverable:true` → `SessionNotice.detail`,失败形 →
-     * `ErrorView.detail`;端侧 `ErrorEnvelope.scope` 取值器同一读法。缺席 = 无附加事实
-     * (既有事件体字节零变)。值恒不含 endUser 身份 / 令牌 / 内部 id。
+     * 同键同值);scope='kernel' 且 errorKind='overloaded' 时(contract-v0.31 / P-K17-4)
+     * = 轮内确定未执行的容量拒绝事实(RFC-CONC-1 登记白名单 `{ scope, reason }`,如
+     * `{ scope: 'storage', reason: 'storage_capacity_exceeded' }`)。三端 reducer 归约:
+     * `recoverable:true` → `SessionNotice.detail`,失败形 → `ErrorView.detail`;端侧
+     * `ErrorEnvelope.scope` 取值器同一读法。缺席 = 无附加事实(既有事件体字节零变)。
+     * 值恒不含 endUser 身份 / 令牌 / 内部 id。
      */
     detail: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }, "strip", z.ZodTypeAny, {
@@ -8432,6 +8438,7 @@ interface TokenEstimator {
 
 interface RequestBasis {
     readonly key: string | undefined;
+    readonly systemKey: string | undefined;
     readonly system: IRSystemSegment[];
     readonly tools: IRToolDef[];
     readonly systemTokens: number;
@@ -8476,61 +8483,81 @@ interface ResourceSettlementSource {
     readonly failureCount: number;
 }
 
-type AnchorSource = 'pin' | 'extracted';
-interface AnchorEntry {
-    /** 单注册表内单调 id(`a<seq>`;/unpin 与列表的稳定句柄) */
-    id: string;
-    source: AnchorSource;
-    /** 折叠空白后的完整锚点文本；旧导入条目保留原文 */
-    text: string;
-    /** 登记/最近复述时的会话 round 序(新鲜度基准;ledger cumulative.rounds) */
-    round: number;
-    /** 被复述次数(单次扫描批内重复出现计入;跨批取 max 不累计,防重试扫描通胀) */
-    refCount: number;
-    /** 登记时一次性估算 tokens(base 估算器口径,不随校准因子漂移) */
-    estTokens: number;
-}
+/**
+ * P1-CTX-1 — 工具定义前缀缓存锚点辅助器(ToolPrefixAnchor)。
+ *
+ * 职责:
+ * - 将会话首轮确定的基础工具集 `[0..baseCount-1]` 深拷贝冻结为不可变前缀锚点;
+ * - 会话中途动态发现/激活的工具严格按首次激活序追加在 `baseCount`(及已提交动态工具)之后;
+ * - 拒绝或标记任何对 `[0..baseCount-1]`(及已落位动态前缀)的删减、重排或定义改写;
+ * - 产出稳定的 `toolCacheBreakpointCount`(= `baseCount`,当 `baseCount > 0`)与
+ *   `toolCacheBreakpointIndex`(= `baseCount - 1`,当 `baseCount > 0`),供协议适配器落缓存锚点。
+ */
 
-/**
- * 校准桶词表(观测/快照/事件按此词表点名;扩桶走 kernel API 评审)。
- * plain=ASCII字母/空白主导;cjk=CJK码点主导;json=结构档主导;mixed=CJK掺杂。
- */
-declare const CALIBRATION_BUCKETS: readonly ["plain", "cjk", "json", "mixed"];
-type CalibrationBucket = (typeof CALIBRATION_BUCKETS)[number];
-/** 单桶校准态(快照/观测投影的公共形态) */
-interface BucketCalibrationState {
-    bucket: CalibrationBucket;
-    /** 桶内 EWMA 因子(恒钳 [CALIBRATION_FACTOR_MIN, MAX];1 = 未观测) */
-    factor: number;
-    /** 桶内已入 EWMA 的观测数(置信度分子) */
-    observations: number;
-}
-/**
- * 跨 manager 重建搬运快照(driver 切方案携带;切模不携带——因子是
- * tokenizer 词元密度的观测,换模型即失效)。
- */
-interface CalibrationSnapshot {
-    /** 门关(标量)路径的 EWMA 因子(单标量校准现状态) */
-    factor: number;
-    /** 门开(分桶)路径的桶态(仅有观测的桶入快照) */
-    buckets: BucketCalibrationState[];
-    /** 最近一次测量的归桶(应用缝的当前档) */
-    lastBucket: CalibrationBucket;
-}
-/** 水位评估的校准明细(门开时随 ContextAssessment 在场;纯观测口径) */
-interface AssessmentCalibrationDetail {
-    bucket: CalibrationBucket;
-    factor: number;
-    confidence: number;
-    /** 本次评估施加的置信度安全边际(tokens;决策口径,不改测量) */
-    marginTokens: number;
-}
-/** 压缩观测材料的校准明细(门开时在场;started 事件同源投影) */
-interface CompactionCalibrationDetail {
-    bucket: CalibrationBucket;
-    factor: number;
-    confidence: number;
-    observations: number;
+type ToolPrefixViolationReason = 'prefix_truncated' | 'prefix_reordered' | 'prefix_mutated' | 'dynamic_prefix_truncated' | 'dynamic_prefix_reordered' | 'dynamic_prefix_mutated' | 'duplicate_tool_name' | 'non_json_tool';
+type ToolPrefixVerification = {
+    readonly valid: true;
+    readonly baseCount: number;
+    readonly committedCount: number;
+    readonly dynamicCount: number;
+    readonly newlyAppended: readonly IRToolDef[];
+    readonly toolCacheBreakpointCount: number | undefined;
+    readonly toolCacheBreakpointIndex: number | undefined;
+} | {
+    readonly valid: false;
+    readonly reason: ToolPrefixViolationReason;
+    readonly index: number;
+    readonly message: string;
+};
+type ToolPrefixOrderResult = {
+    readonly ok: true;
+    readonly tools: readonly IRToolDef[];
+    readonly toolCacheBreakpointCount: number | undefined;
+    readonly toolCacheBreakpointIndex: number | undefined;
+} | {
+    readonly ok: false;
+    readonly reason: ToolPrefixViolationReason;
+    readonly index: number;
+    readonly message: string;
+};
+declare class ToolPrefixAnchor {
+    #private;
+    constructor(initialBaseTools?: readonly IRToolDef[]);
+    /** 首轮定格的基础工具数 */
+    get baseCount(): number;
+    /** 当前已激活的增量动态工具数 */
+    get dynamicCount(): number;
+    /** 当前已锁定的总工具数(baseCount + dynamicCount) */
+    get committedCount(): number;
+    /** Anthropic 等适配器消费的基础工具数量断点参数(baseCount === 0 时为 undefined) */
+    get toolCacheBreakpointCount(): number | undefined;
+    /** 基础工具集末尾的 0-based 缓存断点下标(baseCount > 0 时为 baseCount - 1,否则 undefined) */
+    get toolCacheBreakpointIndex(): number | undefined;
+    /** 不可变基础工具集 `[0..baseCount-1]` */
+    get baseTools(): readonly IRToolDef[];
+    /** 已按激活序追加的动态工具集 `[baseCount..]` */
+    get dynamicTools(): readonly IRToolDef[];
+    /** 完整稳定工具序列 `[...baseTools, ...dynamicTools]` */
+    get tools(): readonly IRToolDef[];
+    /**
+     * 按首次激活序追加新动态工具(幂等去重同名同定义工具;若与已有基础/动态工具同名但定义被改写则抛错)。
+     */
+    appendDynamicTools(toolsToActivate: readonly IRToolDef[]): readonly IRToolDef[];
+    /**
+     * 只读校验候选工具数组是否严格保持 `[0..baseCount-1]` 及已落位动态前缀 `[baseCount..committedCount-1]` 逐字节不变。
+     */
+    verifyPrefix(candidateTools: readonly IRToolDef[]): ToolPrefixVerification;
+    /**
+     * 校验并将候选尾部的增量工具提交进动态前缀锁表;违反前缀不变量时返回 valid:false 且不修改内部状态。
+     */
+    sync(candidateTools: readonly IRToolDef[]): ToolPrefixVerification;
+    /** 强校验同步:前缀被篡改/重排/截断时直接抛 ToolPrefixAnchorError。 */
+    assertValidPrefix(candidateTools: readonly IRToolDef[]): readonly IRToolDef[];
+    /**
+     * 将任意顺序(如按字典序重排)的活跃工具集规整回 `[...baseTools, ...dynamicTools, ...newlyAdded]`:
+     * 若基础或已提交动态工具缺失或定义被篡改,返回 ok:false 拒绝静默破锚。
+     */
+    orderTools(activeTools: readonly IRToolDef[]): ToolPrefixOrderResult;
 }
 
 /**
@@ -8607,6 +8634,13 @@ interface ContextView {
     /** 父请求工具数组，首轮及无有效authority时完整计额。 */
     tools?: readonly IRToolDef[];
     basis?: RequestBasis;
+    /**
+     * P1-CTX-1: 允许纯尾部追加新激活工具时保留上一轮权威输入锚点,
+     * 并将新增工具定义估算差量计入 `tailDetail.toolDefinitions`(system 变更或前序工具删改/重排仍失效锚点)。
+     */
+    allowAppendedTools?: boolean;
+    /** P1-CTX-1: 绑定会话工具前缀锚点(提供时自动启用纯追加工具锚点保活并校核前缀不变量)。 */
+    toolPrefixAnchor?: ToolPrefixAnchor;
 }
 /**
  * 本地估算尾部的来源细分(任务卡「工具结果/系统注入等按文档分路」的
@@ -9589,6 +9623,12 @@ interface ThresholdConfig {
      * 触发线恒不动(doc/58 零漂移纪律),仅触发时的回收幅度变化。
      */
     microcompactRecoveryFloorTokens?: number;
+    /**
+     * P1-CTX-3 — 后台非阻塞预压缩触发提前余量(tokens; 相对 autoCompactAt)。
+     * 缺席时不派生 backgroundCompactAt(既有返回结构与数值 100% 零漂移);
+     * 提供有限正数时派生 backgroundCompactAt,严格钳制在 (microcompactStopAt, autoCompactAt) 内。
+     */
+    backgroundCompactMargin?: number;
 }
 /**
  * G-A1 — 自适应推导的诊断标记(doc/34 §2 G-A1「自适应被触发时在产出中暴露
@@ -9634,6 +9674,11 @@ interface ResolvedThresholds {
     microcompactStopAt: number;
     /** 压缩 round 的输出预算(透传给压缩执行器;预留区被降级时同步收窄) */
     compactOutputBudget: number;
+    /**
+     * P1-CTX-3 — 双水位非阻塞后台预压缩触发线(仅配置了 backgroundCompactMargin 时在场;
+     * 严格满足 microcompactStopAt < backgroundCompactAt < autoCompactAt)。
+     */
+    backgroundCompactAt?: number;
     /** G-A1 自适应诊断标记:健康输入恒缺席;在场 = 推导被自适应/钳制修正过 */
     adaptation?: ThresholdAdaptation;
 }
@@ -9656,6 +9701,8 @@ interface WaterlineAssessment {
      * 扩值会无谓波及 UI;水位远低于 warning 时触发也不该改变展示区带)。
      */
     shouldMicrocompact: boolean;
+    /** P1-CTX-3: 处于 [backgroundCompactAt, autoCompactAt) 后台预压缩区间(仅配置该线时在场) */
+    shouldBackgroundCompact?: boolean;
 }
 
 /** 同一预算/选量算法的同步与异步 IO 驱动；异步发布完成前不推进下一步。 */
@@ -9897,6 +9944,13 @@ interface ToolResultDecayConfig {
     enabled: boolean;
     /** 折叠停止水位下探量(tokens);缺省 DEFAULT_DECAY_HYSTERESIS_TOKENS */
     hysteresisTokens?: number;
+    /**
+     * CTXMEM-02 — 自适应滞回开关(缺省 false 保持纯函数与现状向后兼容)。
+     * 当 `hysteresisTokens === undefined && adaptiveHysteresis === true` 时,
+     * ContextManager 按 `resolveAdaptiveDecayHysteresisTokens(contextWindow)` 求值;
+     * 显式 `hysteresisTokens`(含 0)恒优先于本开关。
+     */
+    adaptiveHysteresis?: boolean;
     /**
      * P-CTX5 K20 — 错误证据保留；生产 manager 统一取 true。
      * 纯规划函数仅在 true 时将错误结果按 DECAY_ERROR_RETENTION_DAMP 阻尼后折。
@@ -10543,6 +10597,129 @@ interface CompactionInputRescue {
 }
 
 /**
+ * 校准桶词表(观测/快照/事件按此词表点名;扩桶走 kernel API 评审)。
+ * plain=ASCII字母/空白主导;cjk=CJK码点主导;json=结构档主导;mixed=CJK掺杂。
+ */
+declare const CALIBRATION_BUCKETS: readonly ["plain", "cjk", "json", "mixed"];
+type CalibrationBucket = (typeof CALIBRATION_BUCKETS)[number];
+/** 单桶校准态(快照/观测投影的公共形态) */
+interface BucketCalibrationState {
+    bucket: CalibrationBucket;
+    /** 桶内 EWMA 因子(恒钳 [CALIBRATION_FACTOR_MIN, MAX];1 = 未观测) */
+    factor: number;
+    /** 桶内已入 EWMA 的观测数(置信度分子) */
+    observations: number;
+}
+/**
+ * 跨 manager 重建搬运快照(driver 切方案携带;切模不携带——因子是
+ * tokenizer 词元密度的观测,换模型即失效)。
+ */
+interface CalibrationSnapshot {
+    /** 门关(标量)路径的 EWMA 因子(单标量校准现状态) */
+    factor: number;
+    /** 门开(分桶)路径的桶态(仅有观测的桶入快照) */
+    buckets: BucketCalibrationState[];
+    /** 最近一次测量的归桶(应用缝的当前档) */
+    lastBucket: CalibrationBucket;
+}
+/** 水位评估的校准明细(门开时随 ContextAssessment 在场;纯观测口径) */
+interface AssessmentCalibrationDetail {
+    bucket: CalibrationBucket;
+    factor: number;
+    confidence: number;
+    /** 本次评估施加的置信度安全边际(tokens;决策口径,不改测量) */
+    marginTokens: number;
+}
+/** 压缩观测材料的校准明细(门开时在场;started 事件同源投影) */
+interface CompactionCalibrationDetail {
+    bucket: CalibrationBucket;
+    factor: number;
+    confidence: number;
+    observations: number;
+}
+
+/** 后台预压缩开关与提前余量配置 */
+type BackgroundCompactionConfig = boolean | {
+    readonly enabled?: boolean;
+    readonly marginTokens?: number;
+};
+/** 后台预压缩产物被判过期的原因分类 */
+type BackgroundCompactionStaleReason = 'clear' | 'restore' | 'rewind' | 'sync_compact' | 'microcompact' | 'model_changed' | 'epoch_changed' | 'prefix_changed' | 'pairing_invalid' | 'window_overflow' | 'material_invalidated' | 'aborted';
+/** 后台预压缩辅助模型计费观测载荷 */
+interface AuxiliaryUsageObservation {
+    readonly model: ResolvedModel;
+    readonly usage: IRUsage;
+    readonly purpose: 'compaction';
+    readonly mode: 'background';
+    readonly compactionId: string;
+}
+type LateCompactionUsageSink = (info: {
+    model: string;
+    provider: string;
+    usage: IRUsage;
+    purpose?: 'compaction';
+}) => void | Promise<void>;
+/** 后台预压缩协调器只读诊断统计 */
+interface BackgroundCompactionStats {
+    readonly enabled: boolean;
+    readonly epoch: number;
+    readonly inFlight: boolean;
+    readonly hasPendingResult: boolean;
+    readonly startedCount: number;
+    readonly splicedCount: number;
+    readonly staleCount: number;
+    readonly failedCount: number;
+    readonly abortedCount: number;
+    readonly lastStaleReason?: BackgroundCompactionStaleReason;
+}
+interface BackgroundUsageEventItem {
+    readonly model: ResolvedModel;
+    readonly usage: IRUsage;
+}
+type BackgroundCompactionConsumeResult = {
+    readonly status: 'none';
+    readonly usageEvents: readonly BackgroundUsageEventItem[];
+} | {
+    readonly status: 'in_flight';
+    readonly compactionId: string;
+    readonly usageEvents: readonly BackgroundUsageEventItem[];
+} | {
+    readonly status: 'stale';
+    readonly reason: BackgroundCompactionStaleReason;
+    readonly compactionId: string;
+    readonly usageEvents: readonly BackgroundUsageEventItem[];
+} | {
+    readonly status: 'failed';
+    readonly reason: CompactionFailureReason;
+    readonly message: string;
+    readonly compactionId: string;
+    readonly outcome: CompactOutcomeFailure;
+    readonly usageEvents: readonly BackgroundUsageEventItem[];
+} | {
+    readonly status: 'spliced';
+    readonly compactionId: string;
+    readonly outcome: CompactOutcomeSuccess;
+    readonly splicedMessages: IRMessage[];
+    readonly summaryIndex: number;
+    readonly usageEvents: readonly BackgroundUsageEventItem[];
+};
+
+type AnchorSource = 'pin' | 'extracted';
+interface AnchorEntry {
+    /** 单注册表内单调 id(`a<seq>`;/unpin 与列表的稳定句柄) */
+    id: string;
+    source: AnchorSource;
+    /** 折叠空白后的完整锚点文本；旧导入条目保留原文 */
+    text: string;
+    /** 登记/最近复述时的会话 round 序(新鲜度基准;ledger cumulative.rounds) */
+    round: number;
+    /** 被复述次数(单次扫描批内重复出现计入;跨批取 max 不累计,防重试扫描通胀) */
+    refCount: number;
+    /** 登记时一次性估算 tokens(base 估算器口径,不随校准因子漂移) */
+    estTokens: number;
+}
+
+/**
  * CW11-W2 — 无模型剪枝(doc/58 §四 W2 #6;dsh pruner 同款默认值):
  * 历史中较老的**可再生**工具结果超过门槛(8192 字符)→ 原位收束为
  * 头 4096 + 尾 1024 + 标记行,零模型调用、零丢结构(「换 content 不动
@@ -10613,6 +10790,52 @@ interface ToolResultPrune {
     block: ToolResultBlock$1;
     /** CW13-N4:原文落盘路径(spill 成功才在场;观测/断言口径) */
     spilledPath?: string;
+}
+
+/** 缓存未命中归因词表(封闭集) */
+type CacheMissReason = 'ttl_expired' | 'model_changed' | 'prefix_mutated' | 'unknown';
+/** 单价(USD / 1M tokens);缺省或未提供的分量按 0 处理 */
+interface CacheWastePricePerMillion {
+    input?: number;
+    cacheWrite?: number;
+    cacheRead?: number;
+}
+/** 单轮观测输入 */
+interface CacheTurnObservation {
+    promptTokens?: number;
+    usage: {
+        inputTokens: number;
+        outputTokens?: number;
+        cacheReadTokens?: number;
+        cacheCreationTokens?: number;
+    };
+    modelKey: string;
+    timestampMs: number;
+    pricePerMillion?: CacheWastePricePerMillion;
+    prefixMutated?: boolean;
+}
+/** 单次缓存未命中事件 */
+interface CacheMissEvent {
+    missedTokens: number;
+    missedCostUsd: number;
+    idleMs: number;
+    modelChanged: boolean;
+    prefixMutated: boolean;
+    reason: CacheMissReason;
+}
+/** 按归因分桶的累计统计 */
+interface CacheWasteReasonTotals {
+    missCount: number;
+    missedTokens: number;
+    missedCostUsd: number;
+}
+/** 缓存浪费累计快照 */
+interface CacheWasteTotals {
+    missedTokens: number;
+    missedCostUsd: number;
+    missCount: number;
+    observedTurns: number;
+    byReason: Record<CacheMissReason, CacheWasteReasonTotals>;
 }
 
 /**
@@ -10803,11 +11026,12 @@ interface CompactionDeferredEvent {
     agentId?: string;
 }
 /**
- * 折叠机制标记:'breaker_fallback' = blocking×熔断保底
- * 硬截断(无模型、无网络;GovernanceTransform.mechanism 经应用器透传)。
- * 缺席 = 常规模型压缩。观测口径,不参与决策。
+ * 折叠机制标记:
+ * - 'breaker_fallback' = blocking×熔断保底硬截断(无模型、无网络;GovernanceTransform.mechanism 经应用器透传);
+ * - 'background' = P1-CTX-3 双水位非阻塞后台预压缩在屏障点安全合入;
+ * - 缺席 = 常规同步模型压缩。观测口径,不参与决策。
  */
-type CompactionFoldMechanism = 'breaker_fallback';
+type CompactionFoldMechanism = 'breaker_fallback' | 'background';
 /** 压缩 started 事件载荷(非 manager 机制的最小面只有 compactionId / trigger 两项) */
 interface CompactionStartedEvent {
     compactionId: string;
@@ -11009,6 +11233,12 @@ interface ContextManagerCompactionOptions {
      * 在场即执行(证据保全恒不挑时机)。
      */
     segmentLookback?: boolean;
+    /** P1-CTX-3: 双水位非阻塞后台预压缩配置(可选开启; 缺省关闭零漂移) */
+    backgroundCompact?: BackgroundCompactionConfig;
+    /** P1-CTX-3: 会话级后台预压缩取消信号(可选; 触发时立即中止后台摘要流并结清) */
+    backgroundSignal?: AbortSignal;
+    /** P1-CTX-3: 后台预压缩辅助模型用量实时观测回调(无论合入或 stale/取消均按实报恰一次入账) */
+    onAuxiliaryUsage?: (info: AuxiliaryUsageObservation) => void | Promise<void>;
 }
 /**
  * 压缩后派生态失效清单条目。压缩改变「模型已经看过
@@ -11035,6 +11265,8 @@ interface ContextManagerOptions {
     client?: ModelClient;
     compaction?: ContextManagerCompactionOptions;
     attachments?: AttachmentRegistryOptions;
+    /** P1-CTX-3: 顶层后台非阻塞预压缩快捷开关/配置(与 compaction.backgroundCompact 等价) */
+    backgroundCompact?: BackgroundCompactionConfig;
 }
 /** assess 产出:测量 + 阈值 + 水位 + 熔断后的最终触发建议 */
 interface ContextAssessment {
@@ -11351,6 +11583,19 @@ declare class ContextManager {
      */
     cacheHitRatio(): number | null;
     /**
+     * CTXMEM-02 — 记录一轮模型调用的缓存观测并检测潜在缓存浪费。
+     * 返回结构化 `CacheMissEvent`(超噪声地板)或 `null`。
+     */
+    recordCacheTurn(obs: CacheTurnObservation): CacheMissEvent | null;
+    /**
+     * CTXMEM-02 — 标记 system 前缀发生变更,供下一轮缓存未命中归因 `prefix_mutated`。
+     */
+    noteSystemPrefixChanged(): void;
+    /**
+     * CTXMEM-02 — 返回当前会话累计缓存浪费快照(防御性副本)。
+     */
+    cacheWasteTotals(): CacheWasteTotals;
+    /**
      * 测量当前上下文占用:锚点权威计量 + 本地估算尾部,六路分解。
      * 消息尾部经校准因子微调，system/tools 保持基础估算。
      * 本次测量独立留基线，实际发送方 prepareSentRequest 后才可配对 usage。
@@ -11549,6 +11794,44 @@ declare class ContextManager {
     hardTrim(request: HardTrimRequest): CompactOutcomeSuccess | null;
     /** 无模型硬裁剪仍需等平台原件持久化，不将未确认引用安装进上下文。 */
     hardTrimAsync(request: HardTrimRequest): Promise<CompactOutcomeSuccess | null>;
+    get backgroundCompactionEnabled(): boolean;
+    get backgroundCompactionStats(): BackgroundCompactionStats;
+    hasInFlightBackgroundCompaction(): boolean;
+    /**
+     * 判定当前评估是否命中 `[backgroundCompactAt, autoCompactAt)` 非阻塞预压缩触发区间。
+     * 直接复用本屏障已有 `assessment`,零额外 `measure` 调用。
+     */
+    shouldStartBackgroundCompaction(assessment: ContextAssessment | null | undefined): boolean;
+    /** 显式推进代际并作废在途/待合入的后台预压缩(如 `/clear`、`restore`、`rewind`) */
+    invalidateBackgroundCompaction(reason?: BackgroundCompactionStaleReason): void;
+    /** 同步阻塞 `autoCompact`/`manual` 抢先介入时超越并中止在途后台预压缩,防双重合入 */
+    supersedeBackgroundCompaction(reason?: BackgroundCompactionStaleReason): void;
+    /** 会话关闭或查询中断时中止后台预压缩并转交迟到费用记账 */
+    cancelBackgroundCompaction(reason?: 'aborted', lateSink?: LateCompactionUsageSink): void;
+    /**
+     * Singleflight 启动非阻塞后台预压缩:
+     * 在当前调用栈同步定格只读历史快照、`cutDigest` 与代际 `epoch`,异步执行摘要生成,零等待返回。
+     */
+    startBackgroundCompaction(request: {
+        view: ContextView;
+        model: ResolvedModel;
+        measurementBefore?: ContextMeasurement;
+        maxTokens?: number;
+        temperature?: number;
+        thinking?: {
+            budget?: number;
+            off?: boolean;
+        };
+        spill?: SpillStore;
+        persistence?: AsyncPersistenceOptions;
+        signal?: AbortSignal;
+        lateReportedUsageSink?: LateCompactionUsageSink;
+    }): boolean;
+    /**
+     * 在下一查询屏障点单写者排他窗口内消费并核验已完成的后台预压缩。
+     * 校验通过则提交锚点提取、重置账本锚点与派生态失效清单并返回 `spliced`。
+     */
+    consumeBackgroundCompaction(view: ContextView): BackgroundCompactionConsumeResult;
 }
 
 /**
@@ -12129,6 +12412,16 @@ interface QueryCompactionOptions {
      * 构造,见 ContextManagerOptions.attachments)。
      */
     attachments?: AttachmentRegistryOptions;
+    /**
+     * P1-CTX-3: 双水位非阻塞后台预压缩开关/提前余量配置。
+     * 启用后当水位处于 [backgroundCompactAt, autoCompactAt) 区间时,本轮主请求零等待直发,
+     * 后台对只读历史快照启动 singleflight 摘要并在后续屏障点经指纹与代际门核验后原子合入。
+     */
+    backgroundCompact?: BackgroundCompactionConfig;
+    /** P1-CTX-3: 会话级后台预压缩取消信号(可选; 触发时立即中止后台预压缩并等待物理流结清) */
+    backgroundSignal?: AbortSignal;
+    /** P1-CTX-3: 后台预压缩辅助模型用量实时记账回调(无论合入、stale 或取消均按实报恰一次通知) */
+    onAuxiliaryUsage?: (info: AuxiliaryUsageObservation) => void | Promise<void>;
 }
 
 /** compactNow 的可选参数(/compact [instructions] 透传) */
@@ -13673,13 +13966,21 @@ type ToolResultContent = {
     mime: string;
     data: string;
 };
-/** 工具执行结果:回给模型的内容块、业务级失败标记与给表面层渲染器的结构化数据。 */
+/** 工具执行结果:回给模型的内容块、业务级失败标记与给表面层渲染器/程序化调用方的结构化数据。 */
 interface ToolResult {
     /** 回给模型的内容 */
     content: ToolResultContent[];
     isError?: boolean;
     /** 给表面层渲染器的结构化数据(按工具名注册渲染,不含 ANSI/UI 逻辑) */
     data?: unknown;
+    /**
+     * 面向程序化组合调用(如 Codemode 嵌套编排)的机器结构化结果(P2-CTX-1,PI-A17):
+     * - 与 UI 专属 `data` 分离,且绝不进入发往模型的 `IRToolResultBlock` 消息载荷;
+     * - 若工具声明了 `outputSchema`,非错误结果在调度器出口经 `outputSchema.safeParse` 校验;
+     * - 若 `afterTool` 脱敏/后处理钩子改写了 `content` 而未显式同步提供新的 `structuredData`,
+     *   调度器强制剥除本字段,严防脱敏文本与未脱敏结构化字段失配泄漏。
+     */
+    structuredData?: unknown;
 }
 /** 工具效应词表(应用协议 v1;冻结四值——「批量」是调用属性由参数判,不入表) */
 declare const TOOL_EFFECTS: readonly ["irreversible", "financial", "external", "affects-others"];
@@ -13718,6 +14019,12 @@ interface Tool<Args = unknown> {
      * 可接受的参数拦在门外。
      */
     argsValidation?: 'dispatcher' | 'remote';
+    /**
+     * 可选机器结构化输出 schema(P2-CTX-1,PI-A17):
+     * 当工具在非错误结果上返回 `structuredData !== undefined` 时,调度器按本 schema 执行
+     * `safeParse` 校验;校验失败即剥除脏 `structuredData` 并转为结构化校验错误,不崩溃会话。
+     */
+    outputSchema?: z.ZodType<unknown>;
     /** 只读工具可并发、可在 plan 模式放行(声明即契约,调度器强制) */
     isReadOnly: boolean;
     /** 注册时快照；allow 只豁免缺省询问，ask 每次交用户，均不调用裁决模型。 */
@@ -13935,6 +14242,16 @@ interface MemoryRecallAdmissionObservation {
     reason?: 'budget' | 'empty';
     referenceSourceIdentity?: string;
 }
+interface MemoryRecallAdmissionStats {
+    offered: number;
+    offeredBytes: number;
+    accepted: number;
+    acceptedBytes: number;
+    reference: number;
+    /** 附件闸拒载与轮末失效未准入的累计条数；后者不会产生准入确认事件，不伪造逐条观测。 */
+    rejected: number;
+    pending: number;
+}
 
 /** 执行器触达观测条目(toolName × 该调用声明的目标路径集) */
 interface TouchedToolTargets {
@@ -13947,6 +14264,8 @@ interface AutoMemoryRecallObservation {
     triggerPath: string;
     bytes: number;
     truncated: boolean;
+    /** 本次浮现检测到的失活代码锚点数(仅 > 0 时出现) */
+    staleAnchors?: number;
 }
 interface CreateAutoMemoryRecallTrackerOptions {
     /** 记忆目录(绝对路径;主题 .md 的扫描根) */
@@ -13957,6 +14276,16 @@ interface CreateAutoMemoryRecallTrackerOptions {
     roots?: readonly string[];
     /** 路径大小写折叠;缺省跟随平台(win32 折叠,其余不折) */
     caseInsensitivePaths?: boolean;
+    /**
+     * CTXMEM-04:可选代码锚点存在性校验回调(接收通过安全规范化的相对路径)。
+     * 缺省 undefined = 无盘零 IO 模式(不探测宿主文件系统)。
+     */
+    pathExists?: (relativeAnchorPath: string) => boolean;
+    /**
+     * CTXMEM-04:显式启用基于本地 roots 的锚点存在性探测(仅在 source === undefined 且未传入 pathExists 时生效)。
+     * 缺省 false(零额外 IO,兼容 Serve 无盘模式)。
+     */
+    verifyAnchors?: boolean;
     /** 召回观测回调(context-events 探针挂点;抛错被吞不阻断) */
     onRecall?: (observation: AutoMemoryRecallObservation) => void;
     /** 观察候选经过附件预算检查后的实际准入结果；onRecall 仅表示候选已经产出。 */
@@ -13968,8 +14297,12 @@ interface AutoMemoryRecallStats {
     topicsWithPaths: number;
     /** 已浮现主题数(会话去重后) */
     recalled: number;
+    /** 累计检测到的失活代码锚点数(仅 > 0 时出现,保持存量结构兼容) */
+    staleAnchors?: number;
 }
 
+/** CTXMEM-03:召回选择器工作模式 */
+type MemorySelectionMode = 'llm-only' | 'local-bm25' | 'hybrid';
 /** 三量级预算(recallBudget* 方案键的消费形态;量纲恒 UTF-8 字节) */
 interface RecallBudgets {
     /** 单主题浮现帽(超则按行边界截断) */
@@ -13992,6 +14325,10 @@ interface MemorySelectionObservation {
     elapsedMs: number;
     /** failed/aborted 归因:'timeout'/'superseded'/'reset'/'disposed'/流错误 kind/'exception' */
     errorKind?: string;
+    /** MEMOPT-02:仅非 llm-only 模式落键(对该预取器的所有终局观测一致) */
+    mode?: 'hybrid' | 'local-bm25';
+    /** MEMOPT-02:仅 hybrid 高置信本地短路这一条终局落键(无模型退化径不算短路) */
+    shortCircuit?: true;
 }
 /** 单条浮现观测(context.memory.recall 探针挂点,source='selector') */
 interface MemorySelectionRecallObservation {
@@ -14023,8 +14360,19 @@ interface CreateMemorySelectionPrefetcherOptions {
      * 提供每次预取实际使用的模型与客户端配置。
      * 新预取读取调用时的配置，已发出的请求继续使用启动时的快照。
      * 返回固定对象可保持静态配置；返回当前模型绑定可支持安全切换。
+     * CTXMEM-03:`local-bm25` 模式或无模型 `hybrid` 退化径可省略。
      */
-    modelTier: () => MemorySelectionModelTier;
+    modelTier?: () => MemorySelectionModelTier;
+    /** CTXMEM-03:选择器模式(缺省 `'llm-only'`,与存量完全兼容) */
+    mode?: MemorySelectionMode;
+    /** CTXMEM-03:BM25 最低准入分数阈值(显式给出含 0 时沿用原绝对分语义;缺省时本地径启用基于稀有度的相关度下限) */
+    bm25MinScore?: number;
+    /** CTXMEM-03:hybrid 模式 BM25 预选喂给小模型的候选数上限(缺省 16) */
+    bm25PreselectTopK?: number;
+    /** CTXMEM-03:当前活跃触达文件路径供给器(用于 BM25 路径亲和加权) */
+    activePaths?: () => readonly string[];
+    /** CTXMEM-04:可选代码锚点存在性校验回调(缺省 undefined = 无盘零 IO) */
+    pathExists?: (relativeAnchorPath: string) => boolean;
     /** 预算三键(缺省 4KB/20KB/60KB) */
     budgets?: Partial<RecallBudgets>;
     /** 候选排除文件名(簿记 .md,如 pending-anchors.md;大小写不敏感) */
@@ -14058,8 +14406,6 @@ interface MemorySelectionCheckpoint {
     readonly epochUsed: number;
 }
 
-/** CMO-02：共享只读记忆编排；source授权、写入和存储提交仍属于原宿主。 */
-
 type MemoryRecallSelectionOptions = Omit<CreateMemorySelectionPrefetcherOptions, 'dir' | 'source' | 'caseInsensitivePaths'>;
 /** 记忆召回的目录、可信来源、自动启用条件和可选选择预算恢复配置。 */
 interface MemoryRecallLifecycleOptions {
@@ -14069,7 +14415,9 @@ interface MemoryRecallLifecycleOptions {
     caseInsensitivePaths?: boolean;
     /** 自动行为开关，不授予或撤销来源/手工操作权限；缺席保持显式组件启用。 */
     enabled?: () => boolean;
-    recall?: Pick<CreateAutoMemoryRecallTrackerOptions, 'onRecall' | 'onAdmission'>;
+    recall?: Pick<CreateAutoMemoryRecallTrackerOptions, 'onRecall' | 'onAdmission' | 'pathExists'>;
+    /** 本机模式代码锚点失活校验开关；缺省关，仅 source === undefined 时生效。 */
+    anchorVerification?: boolean;
     /** 缺席仅有paths召回；惰性宿主输入在新轮读取，首次显式启用才创建选择器，关闭不清实耗。 */
     selection?: MemoryRecallSelectionOptions | (() => MemoryRecallSelectionOptions | undefined);
     /** 只由原可信Store提供；恢复缺旁带不得创建新的零额度纪元。 */
@@ -14092,6 +14440,8 @@ interface MemoryRecallLifecycle {
     prepareReminders(signal: AbortSignal): Promise<void>;
     drainRecalls(): ReminderEntry[];
     drainSelections(): ReminderEntry[];
+    /** 仅标记主题索引脏并传播至派生子生命周期；不换代、不处置子代、不清正文去重、不中止在飞选择。 */
+    invalidateTopicIndex(): void;
     invalidateSource(next?: {
         dir: string;
         source?: MemorySource;
@@ -14105,6 +14455,8 @@ interface MemoryRecallLifecycle {
     /** 仅原宿主显式 /clear 入口调用；压缩/换来源/轮末均不得调用。 */
     resetEpoch(): void;
     recallStats(): AutoMemoryRecallStats | undefined;
+    /** 路径召回的准入账本统计；关闭或已处置时返回 undefined 且不触发 IO。 */
+    recallAdmissionStats(): MemoryRecallAdmissionStats | undefined;
     dispose(): void;
     settleResources(options?: ResourceSettleOptions): Promise<ResourceSettlementResult[]>;
 }
@@ -15088,6 +15440,49 @@ interface ToolTouchObservation {
 }
 type OnFilesTouched = (entries: readonly ToolTouchObservation[]) => void;
 /**
+ * 工具后处理/脱敏钩子入参(P2-CTX-1,PI-A17):
+ * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用。
+ */
+interface AfterToolHookInput {
+    readonly call: ProposedToolCall;
+    readonly tool: Tool;
+    readonly result: ToolResult;
+    readonly signal: AbortSignal;
+}
+/**
+ * 工具后处理/脱敏钩子(P2-CTX-1,PI-A17):
+ * 返回替换后的 `ToolResult`,或返回 `void`/`undefined` 表示沿用原 `result`(含原地修改)。
+ * 一致性守卫:若钩子改动了 `content` 但未显式更新 `structuredData`,调度器自动剥除旧
+ * `structuredData`,防止脱敏文本与未脱敏结构化字段失配泄漏。
+ */
+type AfterToolHook = (input: AfterToolHookInput) => ToolResult | void | undefined | Promise<ToolResult | void | undefined>;
+/** 程序化工具调用错误分类码(供 Codemode 等内部编排面消费) */
+type StructuredToolErrorCode = 'permission_denied' | 'invalid_args' | 'unknown_tool' | 'invalid_structured_output' | 'timeout' | 'aborted' | 'execution_error' | 'tool_error';
+/** 单次程序化工具调度的双通道结果(P2-CTX-1,PI-A17) */
+interface StructuredToolExecutionResult {
+    callId: string;
+    toolName: string;
+    /** 喂模标准块(严格仅含 content / isError / artifact,绝不含 structuredData) */
+    block: IRToolResultBlock;
+    /** 模型可见文本投影 */
+    contentText: string;
+    isError: boolean;
+    /** 经 afterTool 一致性守卫与 outputSchema 校验后的机器结构化输出 */
+    structuredData?: unknown;
+    /** outputSchema 校验拦截原因(仅因 outputSchema 不符时存在) */
+    outputValidationError?: string;
+    /** 错误分类码(仅 isError=true 时存在) */
+    errorCode?: StructuredToolErrorCode;
+    durationMs: number;
+}
+/** 批量程序化工具调度的执行结果集合。 */
+interface StructuredBatchExecutionOutcome {
+    results: StructuredToolExecutionResult[];
+    events: EventBody[];
+    touchedFiles?: readonly TouchedFileEntry[];
+    aborted?: boolean;
+}
+/**
  * 派生裁决链接线:子代理执行器
  * 专属——ask 终局路由到父裁决链(reject/endorse/escalate 逐级)而非静默降
  * deny。主代理执行器恒不注入(routeAsk 自然走 user-dialog/floor-deny 现状
@@ -15213,6 +15608,12 @@ interface DispatchingToolExecutorOptions {
      * (与 RunQueryOptions.metrics 同律);只计数,零调度逻辑改动。
      */
     metrics?: MetricsRegistry;
+    /**
+     * P2-CTX-1(PI-A17):工具执行后处理/脱敏钩子。
+     * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用;
+     * 若钩子改写了 `content` 而未显式提供新的 `structuredData`,自动剥除原 `structuredData`。
+     */
+    afterTool?: AfterToolHook;
 }
 declare class DispatchingToolExecutor implements ToolExecutor {
     #private;
@@ -15244,6 +15645,14 @@ declare class DispatchingToolExecutor implements ToolExecutor {
      */
     withCwd(cwd: string, overrides?: Pick<DispatchingToolExecutorOptions, 'permissionGate'>): DispatchingToolExecutor;
     execute(calls: ProposedToolCall[], ctx: ToolExecutionContext): AsyncGenerator<ToolExecutorYield, ToolExecutionOutcome, undefined>;
+    /**
+     * 程序化双通道批量调度入口(P2-CTX-1,PI-A17 / PI-A19):
+     * 与 `execute()` 100% 共享同一套参数预检、权限门、PreToolUse `updatedArgs`、
+     * 提权闸、双槽父裁决链、询问通道、决策审计、`afterTool` 一致性守卫与 `outputSchema` 校验,
+     * 在向模型面回填块(`IRToolResultBlock`)保持纯 `content` 隔离的同时,
+     * 向程序化调用方(如 `Codemode` 嵌套 RPC 桥)返回经校验的 `structuredData` 与错误分类。
+     */
+    executeStructured(calls: ProposedToolCall[], ctx: ToolExecutionContext | ToolContext): Promise<StructuredBatchExecutionOutcome>;
 }
 
 declare const JournalManifestSegmentSchema: z.ZodObject<{
@@ -16346,6 +16755,46 @@ declare function createRequestObservationTracker(options?: {
     maxEntries?: number;
 }): RequestObservationTracker;
 
+/** 交接简报提取的已读与已修改文件导航清单。 */
+interface HandoffFileInventory {
+    readonly readFiles: readonly string[];
+    readonly modifiedFiles: readonly string[];
+}
+/** 交接种子消息的结构化溯源标签名。 */
+declare const HANDOFF_PROVENANCE_TAG: "tansr-handoff-v1";
+/** 交接工作态中的待办条目形态。 */
+interface HandoffTodoItem {
+    readonly id?: string;
+    readonly content: string;
+    readonly status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+}
+/** 交接种子消息携带的结构化工作态（显式锚点 + 未完成待办）。 */
+interface HandoffWorkState {
+    readonly pinnedAnchors?: readonly string[];
+    readonly openTodos?: readonly HandoffTodoItem[];
+}
+/** 会话交接溯源元数据。 */
+interface HandoffProvenance {
+    readonly parentSessionId: string;
+    readonly handoffGoal: string;
+}
+/** 构造交接种子消息的输入参数。 */
+interface BuildHandoffSeedMessageInput {
+    readonly parentSessionId: string;
+    readonly goal: string;
+    readonly briefing: string;
+    readonly fileInventory?: HandoffFileInventory;
+    readonly workState?: HandoffWorkState;
+}
+/**
+ * 构造携带结构化 parentSessionId 与 handoffGoal 溯源头的新会话单条种子消息。
+ */
+declare function buildHandoffSeedMessage(input: BuildHandoffSeedMessageInput): IRMessage;
+/**
+ * 从新会话的首条种子消息（或消息列表）中解析结构化交接溯源信息。
+ */
+declare function readHandoffProvenance(input: IRMessage | readonly IRMessage[]): HandoffProvenance | undefined;
+
 /**
  * 交互通道抽象:AskUser 工具与表面层之间的依赖注入缝。
  *
@@ -16801,6 +17250,28 @@ interface TaskBackgroundTaskInfo {
     /** running = 在跑;aborting = kill 已下达、等 settle */
     status: 'running' | 'aborting';
 }
+type TaskBackgroundControlStatus = 'running' | 'aborting' | 'completed' | 'max_turns' | 'error' | 'aborted';
+interface TaskBackgroundStatusDetail {
+    kind: 'background_task';
+    agentId: string;
+    ownerScopeId: string;
+    description: string;
+    outputFile: string;
+    startedAtMs: number;
+    endedAtMs?: number;
+    status: TaskBackgroundControlStatus;
+    outcome?: string;
+    lastProgress?: string;
+}
+interface TaskBackgroundStopResult {
+    agentId: string;
+    status: TaskBackgroundControlStatus;
+    resourceStatus: ResourceSettlementResult['status'];
+}
+interface TaskBackgroundReleaseResult {
+    agentId: string;
+    status: 'released';
+}
 declare class TaskBackgroundRunner {
     #private;
     constructor(options: TaskBackgroundRunnerOptions);
@@ -16814,14 +17285,33 @@ declare class TaskBackgroundRunner {
     emit(body: EventBody): void;
     /** 在飞后台运行数(测试断言面) */
     get size(): number;
-    /** AUD-F3:在飞任务快照(agentId/描述/起跑时刻/状态;插入序) */
-    list(): TaskBackgroundTaskInfo[];
+    /** AUD-F3:在飞任务快照(agentId/描述/起跑时刻/状态;插入序;可选按 callerScopeId 过滤) */
+    list(callerScopeId?: string): TaskBackgroundTaskInfo[];
+    /** 单任务状态巡检(PI-A07/PI-A08:含在飞与未释放终态条目;越权抛 forbidden_agent,未知返回 undefined) */
+    inspect(agentId: string, callerScopeId?: string): TaskBackgroundStatusDetail | undefined;
+    /** 详细后台任务列表(在飞 + 未释放终态;按 callerScopeId 过滤) */
+    listDetailed(callerScopeId?: string): TaskBackgroundStatusDetail[];
     /**
      * AUD-F3 取消原语:按 agentId 单点 abort(user_interrupt 品牌)。终局走
      * 既有结算路径——runSubagent 软停收束,settle 写盘/通知照发(outcome
      * aborted 保真)。未知/已收束 agentId 返回 false(呈现层如实反馈)。
      */
-    kill(agentId: string): boolean;
+    kill(agentId: string, callerScopeId?: string): boolean;
+    /**
+     * 受控停止单条后台任务(PI-A07/PI-A08):下达 kill 中止信号并等待该任务自身的
+     * 结算通知与物理 ResourceSettlementScope 结清,不阻塞其他健康同侪后台任务。
+     * 未知 id 返回 undefined(交调用方判定是否为常驻子代理)。
+     */
+    stop(agentId: string, options?: {
+        callerScopeId?: string;
+        settleTimeoutMs?: number;
+        signal?: AbortSignal;
+    }): Promise<TaskBackgroundStopResult | undefined>;
+    /**
+     * 释放已终局且物理资源结清的后台任务记录(PI-A07/PI-A08):
+     * 在跑或物理资源未结清时抛 agent_busy;越权抛 forbidden_agent;未知返回 undefined。
+     */
+    release(agentId: string, callerScopeId?: string): Promise<TaskBackgroundReleaseResult | undefined>;
     /**
      * 登记一次后台运行。run 闭包由 Task 工具构造(内含 runSubagent 全特性
      * 路径,signal 取 launch 派生的逐任务信号);同步返回,结算异步投递。
@@ -16830,12 +17320,15 @@ declare class TaskBackgroundRunner {
      */
     launch(input: {
         agentId: string;
+        ownerScopeId?: string;
         description: string;
         outputFile: string;
         run: (signal: AbortSignal) => Promise<TaskBackgroundSettlement>;
     }): TaskBackgroundLaunchResult;
     /** Child ownership survives business settlement and removal from the task list. */
     registerResource(work: Promise<ResourceSettlementResult>): void;
+    /** Per-task physical resource adoption (enables per-task stop/release without blocking peers). */
+    registerTaskResource(agentId: string, work: Promise<ResourceSettlementResult>): void;
     /** Physical completion; drain retains its existing shutdown/business contract. */
     settleResources(options?: ResourceSettleOptions): Promise<ResourceSettlementResult>;
     /**
@@ -20456,6 +20949,13 @@ type MemoryInviteGateSetting = 'off' | 'on' | {
     models: string[];
 };
 /**
+ * MEMOPT-04:召回选择器模式配置面字面量联合(config 层自持,不 import context;
+ * 与 MemorySelectionMode 的双向一致性由类型级测试锁定)。
+ */
+type MemoryRecallSelectorModeSetting = 'llm-only' | 'hybrid' | 'local-bm25';
+/** MEMOPT-04:记忆布尔门控开关字面量('off' 缺省关 / 'on' 开) */
+type MemoryGateToggleSetting = 'off' | 'on';
+/**
  * memory 段的逐层抽取产物(TMEM/1 TM-5;user/managed 两层被尊重,项目层
  * 忽略——autoMemory 开启即开记忆目录 carve-out 写面,防克隆即提权,见
  * memory-section.ts)。TMEM/3 批 C/批 E(doc/74/75)纯增四键,全部缺省关:
@@ -20474,6 +20974,18 @@ interface LoadedMemorySection {
     extractionTruncation?: 'off' | 'on';
     /** E2 截断近轮数 K 原始值(≥1 整数);生效钳制([1,20])在 resolveMemoryTruncation */
     truncationRecentRounds?: number;
+    /** MEMOPT-04:Tier 3 召回选择器模式(managed > user;形损已剥离);undefined = 未声明(缺省 'llm-only') */
+    recallSelectorMode?: MemoryRecallSelectorModeSetting;
+    /** recallSelectorMode 生效值的来源层(与 recallSelectorMode 同在同缺席) */
+    recallSelectorModeLayer?: 'managed' | 'user';
+    /** MEMOPT-04:代码锚点失活校验开关(managed > user;形损已剥离);undefined = 未声明(缺省 'off') */
+    anchorVerification?: MemoryGateToggleSetting;
+    /** anchorVerification 生效值的来源层(与 anchorVerification 同在同缺席) */
+    anchorVerificationLayer?: 'managed' | 'user';
+    /** MEMOPT-04:容量型固化触发开关(managed > user;形损已剥离);undefined = 未声明(缺省 'off') */
+    consolidationPressure?: MemoryGateToggleSetting;
+    /** consolidationPressure 生效值的来源层(与 consolidationPressure 同在同缺席) */
+    consolidationPressureLayer?: 'managed' | 'user';
     /** 声明了 memory 段但被忽略的项目层(优先级降序) */
     ignoredLayers: ConfigLayerName[];
 }
@@ -20822,19 +21334,37 @@ interface McpEnsureConnectedResult {
     };
 }
 /**
- * 展开视图(McpDiscover 消费的最小面;P1-B):expand 写入视图绑定的
+ * P1-CTX-2 — 供跨源延迟工具检索(ToolSearch / BM25)只读索引的远端工具摘要:
+ * - server 已连接(liveTools 在手)时返回完整 description + inputSchema;
+ * - server 处缓存命中 idle 态时返回缓存中的 name + oneLiner(零进程建连开销)。
+ */
+interface McpSearchableTool {
+    server: string;
+    remoteName: string;
+    bridgedName: string;
+    description: string;
+    inputSchema?: Record<string, unknown>;
+}
+/**
+ * 展开视图(McpDiscover 与 ToolSearch 消费的最小面;P1-B):expand 写入视图绑定的
  * toolset,snapshot 的 loadedToolCount/tools 反映视图自己的展开记录。
  * McpLazyManager 自身即主视图(绑定构造 toolset)。
  */
 interface McpExpandView {
     /** 全部 server 状态投影(输入序;展开计数按本视图) */
     snapshot(): McpServerLazyStatus[];
-    /** 展开注册(McpDiscover 执行面;tools 缺省 = 该 server 全部) */
+    /** 展开注册(McpDiscover / ToolSearch 执行面;tools 缺省 = 该 server 全部) */
     expand(server: string, tools?: readonly string[]): Promise<McpExpandOutcome>;
+    /** P1-CTX-2:只读枚举当前全部可按需展开的懒加载 MCP 工具(可选,兼容手写测试替身) */
+    listSearchableTools?(): readonly McpSearchableTool[];
+    /** P1-CTX-2:从任意视图继续派生绑定子代理 toolset 的隔离展开视图(可选) */
+    forToolset?(toolset: McpToolset): McpExpandView;
 }
 interface McpLazyManager extends McpExpandView {
     /** 目录条目(装配期定格,会话内字节冻结;只含懒加载 server) */
     readonly catalog: readonly McpCatalogServerEntry[];
+    /** P1-CTX-2:只读枚举当前全部可按需展开的懒加载 MCP 工具 */
+    listSearchableTools(): readonly McpSearchableTool[];
     /** 确保连接(idle/disconnected/failed → connecting → ready;幂等,单飞) */
     ensureConnected(name: string): Promise<McpEnsureConnectedResult>;
     /** 显式重连(就地重绑不摘 def);未声明名返回 null */
@@ -21145,12 +21675,25 @@ interface MemoryPendingAnchors {
     content: string;
     keys: ReadonlySet<string>;
 }
+/** MEMOPT-03：容量型固化触发的宿主压力读数（全数值，零记忆正文）。 */
+interface MemoryConsolidationPressure {
+    /** MEMORY.md 剥离 BOM / frontmatter / 块注释后的 UTF-8 字节数（与装载同口径） */
+    indexBytes: number;
+    /** MEMORY.md 剥离后的物理行数（与装载同口径） */
+    indexLines: number;
+    /** 自上次固化（或门态首建）以来变更的主题文件数（超大目录下受目录条目帽约束，为下界） */
+    topicsMutated: number;
+}
 /** Trusted consolidation state and pending-anchor storage. */
 interface MemoryConsolidationHost extends MemoryLockHost {
     readConsolidationMeta(): Promise<MemoryConsolidationMeta | null>;
     writeConsolidationMeta(meta: MemoryConsolidationMeta): Promise<void>;
     readPendingAnchors(): Promise<MemoryPendingAnchors | null>;
     clearPendingAnchors(adjudicatedKeys: ReadonlySet<string>): Promise<void>;
+    /** MEMOPT-03：只读采集容量触发压力读数；返回 null 表示读数不可得（退回纯周期门）。 */
+    readPressure?(input: {
+        sinceMs: number | null;
+    }): Promise<MemoryConsolidationPressure | null>;
 }
 /**
  * TM-INV P0 — `context.memory.invite` 行载荷(轮末邀请观测;doc/70 §四)。
@@ -25989,12 +26532,83 @@ declare class AgentSession {
      */
     setCwd(dir: string): Promise<SetCwdResult>;
 }
+
+/** 交接简报草稿审阅回调输入。 */
+interface HandoffDraftReviewInput {
+    readonly parentSessionId: string;
+    readonly goal: string;
+    readonly briefing: string;
+    readonly fileInventory: HandoffFileInventory;
+}
+/** 交接简报草稿审阅回调结果：确认（可附编辑后正文）或取消。 */
+type HandoffDraftReviewResult = {
+    readonly action: 'confirm';
+    readonly briefing?: string;
+} | {
+    readonly action: 'cancel';
+};
+/** 执行会话交接的选项。 */
+interface HandoffSessionOptions {
+    /** 新会话要推进的具体任务目标（必填非空文本）。 */
+    readonly goal: string;
+    /** 可选附加交接提炼提示。 */
+    readonly instructions?: string;
+    /** 可选取消信号；取消后原会话保持只读未改动且不创建新会话。 */
+    readonly signal?: AbortSignal;
+    /** 可选草稿审阅钩子：支持用户审阅编辑简报草稿后再确认创建，或中途取消。 */
+    readonly reviewDraft?: (draft: HandoffDraftReviewInput) => Promise<HandoffDraftReviewResult> | HandoffDraftReviewResult;
+    /** 可选显式指定新会话 ID；缺省自动生成 UUID。 */
+    readonly newSessionId?: string;
+    /** 可选覆盖新会话标题；缺省取目标文本截断。 */
+    readonly title?: string;
+    /** 可选覆盖新会话工作目录；缺省沿用源会话当前工作目录。 */
+    readonly cwd?: string;
+    /** 可选附加会话存储自定义元数据（parentSessionId 与 handoffGoal 恒自动写入）。 */
+    readonly meta?: Readonly<Record<string, unknown>>;
+    /** 可选显式覆盖生成与新会话使用的模型客户端（未通过根 createSession 创建时可注入）。 */
+    readonly client?: ModelClient;
+    /** 可选显式覆盖模型标识。 */
+    readonly model?: ResolvedModel;
+    /** 可选显式覆盖会话存储实例。 */
+    readonly store?: SessionStore;
+    /** 可选简报最大输出 token 数。 */
+    readonly maxSummaryTokens?: number;
+    /** 可选结构化交接工作态（显式锚点与未完成待办；已完成或已取消条目将在迁移时自动剥离）。 */
+    readonly workState?: HandoffWorkState;
+}
+/** 会话交接结果联合类型。 */
+type HandoffSessionResult = {
+    readonly status: 'created';
+    readonly parentSessionId: string;
+    readonly sessionId: string;
+    readonly handoffGoal: string;
+    readonly briefing: string;
+    readonly fileInventory: HandoffFileInventory;
+    readonly seedMessage: IRMessage;
+    /** 当本次交接迁移了非空结构化工作态时返回（已完成与已取消待办已按内核口径剥离）。 */
+    readonly workState?: {
+        readonly pinnedAnchors: readonly string[];
+        readonly openTodos: readonly HandoffTodoItem[];
+    };
+    readonly session?: AgentSession;
+    readonly usage?: IRUsage;
+} | {
+    readonly status: 'cancelled';
+    readonly usage?: IRUsage;
+} | {
+    readonly status: 'rejected';
+    readonly reason: string;
+} | {
+    readonly status: 'failed';
+    readonly reason: string;
+    readonly message: string;
+    readonly usage?: IRUsage;
+};
 /**
- * 创建多轮会话。托管模式(model 为别名字符串)含异步配置装载;注入模式
- * (client + model 对象)零 IO——统一返回 Promise,调用方一律 await。
- * 装配失败以 TansrSdkError 结构化抛出(不 process.exit)。
+ * 基于当前会话生成聚焦于新目标的交接简报，并创建仅包含单条溯源种子消息的全新会话。
+ * 原会话的内存消息、快照与持久化记录保持 100% 只读未变，随时可继续使用或恢复。
  */
-declare function createSession(options?: CreateSessionOptions): Promise<AgentSession>;
+declare function handoffSession(session: AgentSession, options: HandoffSessionOptions): Promise<HandoffSessionResult>;
 
 /** 应用提示词刷新失败的稳定原因分类，可用于区分凭据、权限、网络及配置问题。 */
 type ApplicationPromptFailureReason = 'authentication' | 'authorization' | 'rate_limit' | 'unavailable' | 'network' | 'timeout' | 'invalid_config' | 'cancelled' | 'unknown';
@@ -27819,9 +28433,9 @@ declare const PlatformVideoInputSchema: z.ZodEffects<z.ZodObject<{
         url: string;
     })[] | undefined;
     seed?: number | undefined;
+    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     negativePrompt?: string | undefined;
     imageUrls?: string[] | undefined;
-    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     audioUrl?: string | undefined;
 }, {
     prompt: string;
@@ -27842,9 +28456,9 @@ declare const PlatformVideoInputSchema: z.ZodEffects<z.ZodObject<{
         url: string;
     })[] | undefined;
     seed?: number | undefined;
+    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     negativePrompt?: string | undefined;
     imageUrls?: string[] | undefined;
-    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     audioUrl?: string | undefined;
 }>, {
     prompt: string;
@@ -27865,9 +28479,9 @@ declare const PlatformVideoInputSchema: z.ZodEffects<z.ZodObject<{
         url: string;
     })[] | undefined;
     seed?: number | undefined;
+    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     negativePrompt?: string | undefined;
     imageUrls?: string[] | undefined;
-    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     audioUrl?: string | undefined;
 }, {
     prompt: string;
@@ -27888,9 +28502,9 @@ declare const PlatformVideoInputSchema: z.ZodEffects<z.ZodObject<{
         url: string;
     })[] | undefined;
     seed?: number | undefined;
+    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     negativePrompt?: string | undefined;
     imageUrls?: string[] | undefined;
-    resolution?: "480p" | "540p" | "720p" | "768p" | "1080p" | undefined;
     audioUrl?: string | undefined;
 }>;
 /** 视频生成的提示词、媒体来源、输出尺寸与时长选项。 */
@@ -28446,5 +29060,29 @@ declare function createApplicationPromptRefresher(options: {
     etag?: string;
 }): (signal: AbortSignal) => Promise<ApplicationPromptSnapshot>;
 
-export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppPlatformSchema, AppQuotaSchema, AppTokenRequestSchema, AppTokenResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, UnavailableChannel, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
-export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppPlatform, AppQuota, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };
+/**
+ * @tansr/sdk — Tansr 对外 TypeScript SDK(MIT,对外发布面)。
+ *
+ * 形态:SDK 是内核协议的语言绑定,不重复实现 agent 逻辑——
+ * async generator 流式事件 + 结构化终值 + protocol 类型纯导出。
+ *
+ * 三档 API:
+ * - `query(options)`:单轮便捷面(prompt in → KernelEvent 流 out,return
+ *   值携带最终消息与 usage);
+ * - `createSession(options)`:多轮会话(send/events/interrupt/messages/
+ *   setModel/close;托管装配或注入 client 两模式);
+ * - `runAgent(options)`:低阶薄包装(kernel runQuery 直通,返回 QueryHandle)。
+ *
+ * 分层:@tansr/sdk → kernel/providers/protocol;禁止 import @tansr/cli 与
+ * 任何 UI 依赖(本包纯 headless)。
+ */
+
+/**
+ * 创建多轮会话。托管模式(model 为别名字符串)含异步配置装载;注入模式
+ * (client + model 对象)零 IO——统一返回 Promise,调用方一律 await。
+ * 装配失败以 TansrSdkError 结构化抛出(不 process.exit)。
+ */
+declare function createSession(options?: CreateSessionOptions): Promise<AgentSession>;
+
+export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppPlatformSchema, AppQuotaSchema, AppTokenRequestSchema, AppTokenResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, UnavailableChannel, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
+export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppPlatform, AppQuota, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };
