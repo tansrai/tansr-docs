@@ -1,5 +1,16 @@
 {
   "cli": {
+    "0.15.0": {
+      "date": "2026-12-02",
+      "added": [
+        "受控终止原因退出码映射：headless 模式新增 `'authorization_revoked' → 2`（授权/许可取消）与 `'usage_limit_reached' → 3`（输入或输出用量达限），与鉴权拒绝及配额退避语义对齐。对你意味着：自动化脚本可直接凭退出码区分授权被取消与用量达限。迁移：无。"
+      ],
+      "changed": [
+        "内嵌的 `@tansr/sdk` 升级至 `0.24.0`、`@tansr/serve` 升级至 `0.18.0`（见对应发布说明）：内置 `tansr serve` 同步支持短期令牌按轮授权吊销零重铸、受控截断整条回滚与安全重放入口（`session.pending_replay.replay` / `session.pending_replay.discard`，统一 API 清单升级至 revision 27）。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/cli` 0.15.0）已于 2026-12-02 与 `@tansr/protocol` 0.5.0、`@tansr/sdk` 0.24.0、`@tansr/serve` 0.18.0、`@tansr/api-client` 0.7.0 同批发布。单文件可执行版（Linux x64 / arm64）已同步上架官方分发点（`https://bash.tansr.com`，ed25519 签名），内置 `tansr update` 可直接升级至 0.15.0；Windows 与 macOS 仍以 npm 为官方安装渠道。"
+    },
     "0.14.0": {
       "date": "2026-11-28",
       "added": [
@@ -276,6 +287,18 @@
     }
   },
   "sdk": {
+    "0.24.0": {
+      "date": "2026-12-02",
+      "added": [
+        "短期令牌按轮授权（`authorizeTurn`）：`CreateSessionOptions` 新增可选 `authorizeTurn` 回调及相关公开类型（`TurnAuthorizationRequest` / `TurnAuthorizationGrant` / `TurnAuthorizer`），在每轮发起前向开发者后端申请绑定当前会话与回合的单轮短期令牌；轮内多步工具循环复用同一令牌，下一轮强制重新申请；服务端 403/429 拒发统一归一化为 `TurnAuthorizationDeniedError`（附带用量、限额、余额与解封动作等受控详情）。对你意味着：终端嵌入式宿主可在每轮对话前做业务鉴权与配额控制，不传 `authorizeTurn` 的现有调用方完全兼容。迁移：无。",
+        "受控截止整条重放闭环与新终止原因：`AgentSession` 新增只读 `pendingReplay` 属性及 `replayPendingTurn({ acknowledgeSideEffects? })`、`discardPendingReplay()` 方法，`SessionViewState` 同步投影 `pendingReplay`；新增 `APP_TOKEN_NON_RETRYABLE_REASONS`（`['turn_revoked', 'user_not_authorized']`）与用量控制策略公开类型。当本轮因授权取消（`'authorization_revoked'`）或输入/输出用量达限（`'usage_limit_reached'`）被即时截止时，内核对已发内容签发 `msg.retracted` 并将历史回滚至轮前基线；若截止前已执行非只读工具，重放时须显式确认 `acknowledgeSideEffects: true` 方可继续。对你意味着：停权或超限后不会留下残缺消息，解除受控后可安全整条重放。迁移：对 `TerminalReason` 做穷尽分支的调用方补齐 `'authorization_revoked'` 与 `'usage_limit_reached'`。"
+      ],
+      "changed": [
+        "会话合同清单同步升至 revision 17；内嵌托管网关传输层对 `turn_not_authorized` / `usage_limit_reached` 零自动重试并白名单透传受控详情；相对 0.23.0 公共导出集新增 27 项、签名更新 8 项、零删除。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/sdk` 0.24.0）已于 2026-12-02 与 `@tansr/protocol` 0.5.0、`@tansr/serve` 0.18.0、`@tansr/cli` 0.15.0、`@tansr/api-client` 0.7.0 同批发布。"
+    },
     "0.23.0": {
       "date": "2026-11-28",
       "added": [
@@ -533,6 +556,17 @@
     }
   },
   "serve": {
+    "0.18.0": {
+      "date": "2026-12-02",
+      "added": [
+        "受控待重放 HTTP 与统一 `/api` 入口：会话详情与状态投影（`/v2/sessions/:id`、`/v2/sessions/:id/state` 及统一 `/api` 同义操作）加法暴露可选 `pendingReplay`；新增 `POST /v2/sessions/:id/replay-pending-turn`（支持 `{ acknowledgeSideEffects?: boolean }`）与 `DELETE /v2/sessions/:id/pending-replay`，同步登记为统一 `/api` 操作 `session.pending_replay.replay` / `session.pending_replay.discard`（会话合同清单升至 revision 17，统一 API 清单升至 revision 27，围栏操作数 87 → 89）。对你意味着：自托管后端与移动/Web 客户端可在解除停权或恢复配额后，通过公开接口安全重放或放弃受控截断的回合。迁移：对 `turn.aborted.reason` 做封闭枚举的客户端须容忍新值 `'authorization_revoked'` 与 `'usage_limit_reached'`。"
+      ],
+      "changed": [
+        "实时吊销停重铸与代理转发：`refreshingFetch` 在收到 401 且原因为 `'turn_revoked'` 或 `'user_not_authorized'` 时仅逐出本地令牌缓存而不再自动重铸，防止已停权回合绕过控制（原有会话级 `'revoked'` / `'expired'` 仍保留单次重铸兼容）；`AgentServeSession` 工厂适配层完整转发 `pendingReplay` / `replayPendingTurn` / `discardPendingReplay` 并保持单持有者所有权校验；相对 0.17.0 公共导出集新增 6 项、签名更新 3 项、零删除。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/serve` 0.18.0）已于 2026-12-02 与 `@tansr/protocol` 0.5.0、`@tansr/sdk` 0.24.0、`@tansr/cli` 0.15.0、`@tansr/api-client` 0.7.0 同批发布。"
+    },
     "0.17.0": {
       "date": "2026-11-28",
       "added": [

@@ -10,6 +10,16 @@
 (sdk 面见 `packages/sdk/CHANGELOG.md`)。版本号 = `packages/server/package.json`(包目录 `server`,发布名 `@tansr/serve`);
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.6.0 之前的历史见 git(`git log -- packages/server`)。
 
+## 0.18.0 — 2026-12-01
+
+候发准备（REL-20261201-1，最终发布状态以 [`doc/release/serve-0.18.0.md`](../../doc/release/serve-0.18.0.md) 为准）。相对 `@tansr/serve@0.17.0` 公共导出集实测 **+6 / −0 / ~3**（零删除），会话合同 `MANIFEST` 升至 revision 17，统一 API `api-manifest` 升至 revision 27（围栏操作目录 87 → 89），按 0.x 规则推进 minor。
+
+- **实时吊销停重铸与受控待重放 HTTP / 统一 API 入口（TUC-04，contract-v0.32）**：
+  - `refreshingFetch` 在收到 401 携 `APP_TOKEN_NON_RETRYABLE_REASONS`（`'turn_revoked'` / `'user_not_authorized'`）时仅逐出本地令牌缓存、**零自动重铸**，杜绝停权后静默续票绕过（传统会话级 `'revoked'` 与 `'expired'` 按 `V-C-23` 保持单次重铸兼容）。
+  - 会话详情与状态投影（`/v2/sessions/:id`、`/v2/sessions/:id/state` 与统一 `/api` 同义端点）加法暴露可选 `pendingReplay`；新增 `POST /v2/sessions/:id/replay-pending-turn`（支持 `{ acknowledgeSideEffects?: boolean }`）与 `DELETE /v2/sessions/:id/pending-replay`，并同步登记至统一 `/api` 围栏操作 `session.pending_replay.replay` / `session.pending_replay.discard`（`api-manifest` r27）。
+  - `AgentServeSession` 工厂适配层完整转发 `pendingReplay` / `replayPendingTurn` / `discardPendingReplay` 并维持单持有者所有权校验。
+  - **对你意味着**：自托管 `@tansr/serve` 支持端到端实时吊销与受控截断后的安全整条重放，既有 `/v2` 与 `/api` 调用方零破坏。**迁移**：对 `turn.aborted.reason` 做封闭枚举的客户端须容忍 `'authorization_revoked'` 与 `'usage_limit_reached'`。
+
 ## 0.17.0 — 2026-11-28
 
 已发布（源码 `b4b24250`，npm `@tansr/serve@0.17.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.17.0.md`](../../doc/release/serve-0.17.0.md)）。相对 `@tansr/serve@0.16.4` 公共导出集 **+0 / −0 / ~0**（根入口 563 项、子入口 274 项，合计 837 项），会话合同 `MANIFEST` 升至 revision 15、统一 API `api-manifest` 升至 revision 22；因纳入 contract-v0.31 新增终态原因 `overloaded` 与并发容量控制语义调整，按 0.x 规则推进 minor 至 0.17.0。

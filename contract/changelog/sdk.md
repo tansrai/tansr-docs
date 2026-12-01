@@ -9,6 +9,16 @@
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.11.0 之前的历史见 git(`git log -- packages/sdk`)。
 `tansr` 命令行 / `serve` 宿主面分别见仓根 `CHANGELOG.md` 与 `packages/server/CHANGELOG.md`(三包同律,`doc/release/README.md`)。
 
+## 0.24.0 — 2026-12-01
+
+候发准备（REL-20261201-1，最终发布状态以 [`doc/release/sdk-0.24.0.md`](../../doc/release/sdk-0.24.0.md) 为准）。相对 `@tansr/sdk@0.23.0` 导出集实测 **+27 / −0 / ~8**（零删除），会话合同 `MANIFEST` 升至 revision 17，按 0.x 规则推进 minor。
+
+- **短期令牌按轮授权与用量受控整条重放闭环（TUC-03 / TUC-04，contract-v0.32）**：
+  - `CreateSessionOptions` 新增可选 `authorizeTurn` 回调（`TurnAuthorizationRequest` / `TurnAuthorizationGrant` / `TurnAuthorizer`），在每轮起轮前向开发者服务端申请绑定线层 `platformSessionId`（`meta.sessionId`）与 `turnId` 的单轮短票；轮内多步工具循环复用同票，下一轮强制重申；服务端 403/429 拒发归一化为 `TurnAuthorizationDeniedError`。
+  - `AgentSession` 新增只读 `pendingReplay` 属性及 `replayPendingTurn({ acknowledgeSideEffects? })`、`discardPendingReplay()` 方法；当本轮因授权取消或输入/输出达限被即时截止（`replayRequired: true`）时，内核对已发射块签发 `msg.retracted`、禁用 `partialKept` 残缺落盘并精确回滚历史至轮前基线；若截止前已执行非只读工具，重放时缺 `acknowledgeSideEffects: true` 恒拒以保护外部副作用；`SessionViewState` 同步投影 `pendingReplay`。
+  - 随 OpenAPI 契约新增导出 `APP_TOKEN_NON_RETRYABLE_REASONS`（`['turn_revoked', 'user_not_authorized']`）及 `UsageControlPolicy*` / `PendingReplay*` / `ReplayPendingTurnResult` 公共类型；内嵌 `@tansr/providers` 对 `turn_not_authorized` / `usage_limit_reached` 零自动重试并白名单透传受控 `detail`。
+  - **对你意味着**：终端嵌入 SDK 可在每轮对话前实施业务授权门控、输入/输出严格用量控制与实时停权，并在解除受控后无残留、无双计地整条重放；不传 `authorizeTurn` 的存量调用方保持 100% 兼容。**迁移**：对 `TerminalReason` 做穷尽分支的调用方补齐 `'authorization_revoked'` 与 `'usage_limit_reached'`。
+
 ## 0.23.0 — 2026-11-28
 
 已发布（源码 `b4b24250`，npm `@tansr/sdk@0.23.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.23.0.md`](../../doc/release/sdk-0.23.0.md)）。相对 `@tansr/sdk@0.22.2` 导出集实测 **+0 / −0 / ~3**（根入口 640 项、`./extensions` 50 项，合计 690 项；`MemoryConsolidationHost`、`MemoryRecallLifecycle`、`MemoryRecallLifecycleOptions` 签名更新），按 0.x 规则推进 minor。

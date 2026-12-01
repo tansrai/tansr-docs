@@ -1,9 +1,9 @@
 {
   "openapi.json": {
-    "source": "tansr-api@850b56a2212e:openapi/openapi.json",
-    "revision": 9,
-    "sha256": "592d1508aacde7390c6147f826eb37bf876cf3ce3caaba97e3aa89b60458f9f7",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-api@3b002f3ba627:openapi/openapi.json",
+    "revision": 10,
+    "sha256": "3be0c8ccd4357b5e74c93324a6467d469fef580a0e474671ba28a14f2c077d25",
+    "vendoredAt": "2026-12-01"
   },
   "serve.env.example": {
     "source": "tansr-cli@b0ffc9e6c370:packages/server/.env.example",
@@ -12,33 +12,33 @@
     "vendoredAt": "2026-11-16"
   },
   "changelog/cli.md": {
-    "source": "tansr-cli@085b6f4d3c3a:CHANGELOG.md",
-    "revision": 8,
-    "sha256": "b50afb8ea67c5b4ad5b78352b6797756ecd3c37775011a38d117ca9c50ddfeca",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-cli@93a3e5e62abb:CHANGELOG.md",
+    "revision": 9,
+    "sha256": "7be4aa523e9e313af44570cdca1e7c16a82a1be94c3f323fef56a6be9480613a",
+    "vendoredAt": "2026-12-01"
   },
   "changelog/sdk.md": {
-    "source": "tansr-cli@085b6f4d3c3a:packages/sdk/CHANGELOG.md",
-    "revision": 12,
-    "sha256": "a1053166fd7b910f62712dcac62f1f2a1979ad08528ad6c230ccd2bd832af434",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-cli@93a3e5e62abb:packages/sdk/CHANGELOG.md",
+    "revision": 13,
+    "sha256": "bf51757bc142d8972468a0922906579fad3019056bf4d0e91940d3e2d3426a78",
+    "vendoredAt": "2026-12-01"
   },
   "changelog/serve.md": {
-    "source": "tansr-cli@085b6f4d3c3a:packages/server/CHANGELOG.md",
-    "revision": 11,
-    "sha256": "008a3bc4f2db4a33ebe1a9266bae7970789fb0a22ecb18a27b22f624fbcf6f87",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-cli@93a3e5e62abb:packages/server/CHANGELOG.md",
+    "revision": 12,
+    "sha256": "1daa309387112963143674c5462d8aea7c5514a2ac85f257c5a21b1cdeddfb75",
+    "vendoredAt": "2026-12-01"
   },
   "cli-help.json": {
-    "source": "tansr-cli@085b6f4d3c3a:dist/tansr.mjs",
-    "revision": 8,
-    "sha256": "4aa5e0f6b5e1c65c4e9a7727904af91044a7fed72bca0aecb7da18849c848fbd",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-cli@93a3e5e62abb:dist/tansr.mjs",
+    "revision": 9,
+    "sha256": "78ff5c94ef3741660dd9ec22ce695553be10f84a18516bcaf45acf10bac84605",
+    "vendoredAt": "2026-12-01"
   },
   "sdk-index.d.ts": {
-    "source": "tansr-cli@085b6f4d3c3a:packages/sdk/dist/index.d.ts",
-    "revision": 13,
-    "sha256": "6fe8337b9d3a75106a3d91820845ff9545a0263d5a4adaddc245fd1e676333c8",
-    "vendoredAt": "2026-11-28"
+    "source": "tansr-cli@93a3e5e62abb:packages/sdk/dist/index.d.ts",
+    "revision": 14,
+    "sha256": "29006908cacbd6d879a69b4b908aecea208ee68241e5a4b28fd786c363e6df4c",
+    "vendoredAt": "2026-12-01"
   }
 }

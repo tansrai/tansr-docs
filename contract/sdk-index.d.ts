@@ -1442,7 +1442,7 @@ declare const EventEnvelopeSchema: z.ZodObject<{
 /** 事件包络(EventEnvelopeSchema 推导)。 */
 type EventEnvelope = z.infer<typeof EventEnvelopeSchema>;
 /** 一轮查询的终止原因词表:正常完成、各类上限触顶、模型错误、中断 / 超时 / 关停、hook 阻断等。 */
-declare const TerminalReasonSchema: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
+declare const TerminalReasonSchema: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded", "authorization_revoked", "usage_limit_reached"]>;
 /** 一轮查询的终止原因(TerminalReasonSchema 推导)。 */
 type TerminalReason = z.infer<typeof TerminalReasonSchema>;
 /**
@@ -1733,22 +1733,22 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     type: "turn.started";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.completed">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded", "authorization_revoked", "usage_limit_reached"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.aborted">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded", "authorization_revoked", "usage_limit_reached"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.error">;
     scope: z.ZodString;
@@ -2784,22 +2784,22 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
     type: "turn.started";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.completed">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded", "authorization_revoked", "usage_limit_reached"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }, {
     type: "turn.completed";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.aborted">;
-    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded"]>;
+    reason: z.ZodEnum<["completed", "blocking_limit", "aborted_streaming", "aborted_tools", "model_error", "prompt_too_long", "max_turns", "max_tool_rounds", "injection_limit", "hook_stopped", "structured_output", "timeout", "shutdown", "budget_exceeded", "stop_hook_limit", "internal_error", "client_gone", "overloaded", "authorization_revoked", "usage_limit_reached"]>;
 }, "strip", z.ZodTypeAny, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }, {
     type: "turn.aborted";
-    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded";
+    reason: "completed" | "blocking_limit" | "aborted_streaming" | "aborted_tools" | "model_error" | "prompt_too_long" | "max_turns" | "max_tool_rounds" | "injection_limit" | "hook_stopped" | "structured_output" | "timeout" | "shutdown" | "budget_exceeded" | "stop_hook_limit" | "internal_error" | "client_gone" | "overloaded" | "authorization_revoked" | "usage_limit_reached";
 }>, z.ZodObject<{
     type: z.ZodLiteral<"turn.error">;
     scope: z.ZodString;
@@ -23048,20 +23048,248 @@ declare const APP_SDK_CONTRACT_VERSION = "v1";
 declare const HEADER_APP_TOKEN = "x-tansr-app-token";
 /** 终端用户标识 zod schema(END_USER_ID_RE) */
 declare const EndUserIdSchema: z.ZodString;
-/** POST /v1/app-tokens 请求体:终端用户标识 + 可选 TTL(秒,[60, 86400]) */
+/** 轮次 / 会话关联标识 zod schema */
+declare const TurnIdSchema: z.ZodString;
+/** 单维用量控制(输入或输出):显式标记不限或正整数上限 */
+declare const UsageDimensionLimitSchema: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+    mode: z.ZodLiteral<"unlimited">;
+}, "strict", z.ZodTypeAny, {
+    mode: "unlimited";
+}, {
+    mode: "unlimited";
+}>, z.ZodObject<{
+    mode: z.ZodLiteral<"limited">;
+    limit: z.ZodNumber;
+}, "strict", z.ZodTypeAny, {
+    mode: "limited";
+    limit: number;
+}, {
+    mode: "limited";
+    limit: number;
+}>]>;
+/** 单维用量控制配置类型(无限制或正整数上限) */
+type UsageDimensionLimit = z.infer<typeof UsageDimensionLimitSchema>;
+/** 显式用量控制策略:开放无限制或分别限制输入与输出 */
+declare const UsageControlPolicySchema: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+    mode: z.ZodLiteral<"unlimited">;
+}, "strict", z.ZodTypeAny, {
+    mode: "unlimited";
+}, {
+    mode: "unlimited";
+}>, z.ZodObject<{
+    mode: z.ZodLiteral<"limited">;
+    input: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        limit: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        limit: number;
+    }, {
+        mode: "limited";
+        limit: number;
+    }>]>;
+    output: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        limit: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        limit: number;
+    }, {
+        mode: "limited";
+        limit: number;
+    }>]>;
+}, "strict", z.ZodTypeAny, {
+    mode: "limited";
+    input: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        limit: number;
+    };
+    output: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        limit: number;
+    };
+}, {
+    mode: "limited";
+    input: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        limit: number;
+    };
+    output: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        limit: number;
+    };
+}>]>;
+/** 显式用量控制策略类型 */
+type UsageControlPolicy = z.infer<typeof UsageControlPolicySchema>;
+/** 短期令牌授权作用域 zod schema(会话级或按轮级) */
+declare const AppTokenGrantScopeSchema: z.ZodEnum<["session", "turn"]>;
+/** 短期令牌授权作用域类型 */
+type AppTokenGrantScope = z.infer<typeof AppTokenGrantScopeSchema>;
+/** 应用级按轮授权与用量策略 schema */
+declare const AppTokenPolicySchema: z.ZodObject<{
+    requireTurnGrant: z.ZodOptional<z.ZodBoolean>;
+    requireExplicitUsageControl: z.ZodOptional<z.ZodBoolean>;
+    maxTurnTtlSeconds: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+}, "strict", z.ZodTypeAny, {
+    requireTurnGrant?: boolean | undefined;
+    requireExplicitUsageControl?: boolean | undefined;
+    maxTurnTtlSeconds?: number | null | undefined;
+}, {
+    requireTurnGrant?: boolean | undefined;
+    requireExplicitUsageControl?: boolean | undefined;
+    maxTurnTtlSeconds?: number | null | undefined;
+}>;
+/** 应用级按轮授权与用量策略类型 */
+type AppTokenPolicy = z.infer<typeof AppTokenPolicySchema>;
+/** POST /v1/app-tokens 请求体:终端用户标识 + 可选 TTL / 按轮授权与显式用量策略 */
 declare const AppTokenRequestSchema: z.ZodObject<{
     endUserId: z.ZodString;
     ttlSeconds: z.ZodOptional<z.ZodNumber>;
+    grantScope: z.ZodOptional<z.ZodEnum<["session", "turn"]>>;
+    turnId: z.ZodOptional<z.ZodString>;
+    sessionId: z.ZodOptional<z.ZodString>;
+    replayOfTurnId: z.ZodOptional<z.ZodString>;
+    usageControl: z.ZodOptional<z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        input: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+        output: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }>]>>;
 }, "strict", z.ZodTypeAny, {
     endUserId: string;
+    sessionId?: string | undefined;
+    turnId?: string | undefined;
     ttlSeconds?: number | undefined;
+    grantScope?: "turn" | "session" | undefined;
+    replayOfTurnId?: string | undefined;
+    usageControl?: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    } | undefined;
 }, {
     endUserId: string;
+    sessionId?: string | undefined;
+    turnId?: string | undefined;
     ttlSeconds?: number | undefined;
+    grantScope?: "turn" | "session" | undefined;
+    replayOfTurnId?: string | undefined;
+    usageControl?: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    } | undefined;
 }>;
 /** POST /v1/app-tokens 请求体类型 */
 type AppTokenRequest = z.infer<typeof AppTokenRequestSchema>;
-/** POST /v1/app-tokens 响应体:令牌本体、过期时刻、appId 与回显的终端用户标识 */
+/** POST /v1/app-tokens 响应体:令牌本体、过期时刻、appId、endUserId 与可选按轮授权回显 */
 declare const AppTokenResponseSchema: z.ZodObject<{
     token: z.ZodString;
     /** ISO-8601 */
@@ -23069,19 +23297,491 @@ declare const AppTokenResponseSchema: z.ZodObject<{
     /** = api_keys.public_id */
     appId: z.ZodString;
     endUserId: z.ZodString;
+    grantId: z.ZodOptional<z.ZodString>;
+    grantScope: z.ZodOptional<z.ZodEnum<["session", "turn"]>>;
+    turnId: z.ZodOptional<z.ZodString>;
+    usageControl: z.ZodOptional<z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        input: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+        output: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }>]>>;
 }, "strict", z.ZodTypeAny, {
     expiresAt: string;
     endUserId: string;
     token: string;
     appId: string;
+    turnId?: string | undefined;
+    grantId?: string | undefined;
+    grantScope?: "turn" | "session" | undefined;
+    usageControl?: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    } | undefined;
 }, {
     expiresAt: string;
     endUserId: string;
     token: string;
     appId: string;
+    turnId?: string | undefined;
+    grantId?: string | undefined;
+    grantScope?: "turn" | "session" | undefined;
+    usageControl?: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    } | undefined;
 }>;
 /** POST /v1/app-tokens 响应体类型 */
 type AppTokenResponse = z.infer<typeof AppTokenResponseSchema>;
+/** POST /v1/app-tokens/revoke 请求体 schema */
+declare const AppTokenRevokeRequestSchema: z.ZodDiscriminatedUnion<"scope", [z.ZodObject<{
+    scope: z.ZodLiteral<"grant">;
+    grantId: z.ZodString;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    scope: "grant";
+    grantId: string;
+    reason?: string | undefined;
+}, {
+    scope: "grant";
+    grantId: string;
+    reason?: string | undefined;
+}>, z.ZodObject<{
+    scope: z.ZodLiteral<"turn">;
+    endUserId: z.ZodString;
+    turnId: z.ZodString;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    turnId: string;
+    scope: "turn";
+    endUserId: string;
+    reason?: string | undefined;
+}, {
+    turnId: string;
+    scope: "turn";
+    endUserId: string;
+    reason?: string | undefined;
+}>, z.ZodObject<{
+    scope: z.ZodLiteral<"end_user">;
+    endUserId: z.ZodString;
+    disableFutureTurns: z.ZodOptional<z.ZodBoolean>;
+    reason: z.ZodOptional<z.ZodString>;
+}, "strict", z.ZodTypeAny, {
+    scope: "end_user";
+    endUserId: string;
+    reason?: string | undefined;
+    disableFutureTurns?: boolean | undefined;
+}, {
+    scope: "end_user";
+    endUserId: string;
+    reason?: string | undefined;
+    disableFutureTurns?: boolean | undefined;
+}>]>;
+/** 吊销短期令牌或终止终端用户授权的请求体类型 */
+type AppTokenRevokeRequest = z.infer<typeof AppTokenRevokeRequestSchema>;
+/** POST /v1/app-tokens/revoke 响应体 schema */
+declare const AppTokenRevokeResponseSchema: z.ZodObject<{
+    revoked: z.ZodLiteral<true>;
+    scope: z.ZodEnum<["grant", "turn", "end_user"]>;
+    grantId: z.ZodOptional<z.ZodString>;
+    endUserId: z.ZodOptional<z.ZodString>;
+    turnId: z.ZodOptional<z.ZodString>;
+    authEpoch: z.ZodOptional<z.ZodNumber>;
+    authorized: z.ZodOptional<z.ZodBoolean>;
+}, "strict", z.ZodTypeAny, {
+    scope: "turn" | "grant" | "end_user";
+    revoked: true;
+    turnId?: string | undefined;
+    endUserId?: string | undefined;
+    grantId?: string | undefined;
+    authEpoch?: number | undefined;
+    authorized?: boolean | undefined;
+}, {
+    scope: "turn" | "grant" | "end_user";
+    revoked: true;
+    turnId?: string | undefined;
+    endUserId?: string | undefined;
+    grantId?: string | undefined;
+    authEpoch?: number | undefined;
+    authorized?: boolean | undefined;
+}>;
+/** 吊销短期令牌或终止终端用户授权的响应体类型 */
+type AppTokenRevokeResponse = z.infer<typeof AppTokenRevokeResponseSchema>;
+/** PUT /v1/app-end-users/:endUserId/control 请求体 schema */
+declare const AppEndUserControlPutRequestSchema: z.ZodObject<{
+    authorized: z.ZodBoolean;
+    usageControl: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        input: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+        output: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }>]>;
+    resetUsage: z.ZodOptional<z.ZodBoolean>;
+    periodKey: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, "strict", z.ZodTypeAny, {
+    usageControl: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    };
+    authorized: boolean;
+    periodKey?: string | null | undefined;
+    resetUsage?: boolean | undefined;
+}, {
+    usageControl: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    };
+    authorized: boolean;
+    periodKey?: string | null | undefined;
+    resetUsage?: boolean | undefined;
+}>;
+/** 更新终端用户授权状态与用量控制策略的请求体类型 */
+type AppEndUserControlPutRequest = z.infer<typeof AppEndUserControlPutRequestSchema>;
+/** GET / PUT /v1/app-end-users/:endUserId/control 响应体 schema */
+declare const AppEndUserControlResponseSchema: z.ZodObject<{
+    endUserId: z.ZodString;
+    authorized: z.ZodBoolean;
+    authEpoch: z.ZodNumber;
+    usageEpoch: z.ZodNumber;
+    periodKey: z.ZodNullable<z.ZodString>;
+    usageControl: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+        mode: z.ZodLiteral<"unlimited">;
+    }, "strict", z.ZodTypeAny, {
+        mode: "unlimited";
+    }, {
+        mode: "unlimited";
+    }>, z.ZodObject<{
+        mode: z.ZodLiteral<"limited">;
+        input: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+        output: z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
+            mode: z.ZodLiteral<"unlimited">;
+        }, "strict", z.ZodTypeAny, {
+            mode: "unlimited";
+        }, {
+            mode: "unlimited";
+        }>, z.ZodObject<{
+            mode: z.ZodLiteral<"limited">;
+            limit: z.ZodNumber;
+        }, "strict", z.ZodTypeAny, {
+            mode: "limited";
+            limit: number;
+        }, {
+            mode: "limited";
+            limit: number;
+        }>]>;
+    }, "strict", z.ZodTypeAny, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }, {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    }>]>;
+    consumed: z.ZodObject<{
+        inTokens: z.ZodNumber;
+        outTokens: z.ZodNumber;
+    }, "strict", z.ZodTypeAny, {
+        inTokens: number;
+        outTokens: number;
+    }, {
+        inTokens: number;
+        outTokens: number;
+    }>;
+    remaining: z.ZodObject<{
+        inTokens: z.ZodNullable<z.ZodNumber>;
+        outTokens: z.ZodNullable<z.ZodNumber>;
+    }, "strict", z.ZodTypeAny, {
+        inTokens: number | null;
+        outTokens: number | null;
+    }, {
+        inTokens: number | null;
+        outTokens: number | null;
+    }>;
+    controlled: z.ZodBoolean;
+    updatedAt: z.ZodString;
+}, "strict", z.ZodTypeAny, {
+    updatedAt: string;
+    periodKey: string | null;
+    endUserId: string;
+    consumed: {
+        inTokens: number;
+        outTokens: number;
+    };
+    remaining: {
+        inTokens: number | null;
+        outTokens: number | null;
+    };
+    usageControl: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    };
+    authEpoch: number;
+    authorized: boolean;
+    usageEpoch: number;
+    controlled: boolean;
+}, {
+    updatedAt: string;
+    periodKey: string | null;
+    endUserId: string;
+    consumed: {
+        inTokens: number;
+        outTokens: number;
+    };
+    remaining: {
+        inTokens: number | null;
+        outTokens: number | null;
+    };
+    usageControl: {
+        mode: "unlimited";
+    } | {
+        mode: "limited";
+        input: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+        output: {
+            mode: "unlimited";
+        } | {
+            mode: "limited";
+            limit: number;
+        };
+    };
+    authEpoch: number;
+    authorized: boolean;
+    usageEpoch: number;
+    controlled: boolean;
+}>;
+/** 终端用户授权与用量控制实时状态响应体类型 */
+type AppEndUserControlResponse = z.infer<typeof AppEndUserControlResponseSchema>;
 /**
  * App 能力位段形态(控制台 capabilities 配置;null = 平台缺省档 DEFAULT_APP_CAPABILITIES)。
  * 模型面恒不入本 schema:沿用既有模型目录授权(单一事实源)。
@@ -25193,7 +25893,11 @@ type SdkErrorCode =
  */
  | 'platform_request_failed'
 /** 可等待生命周期中的提交或资源收口失败；保留原始失败及继续回收入口。 */
- | 'lifecycle_failed';
+ | 'lifecycle_failed'
+/** 调用 replayPendingTurn() 时当前会话不存在待重放的受控轮。 */
+ | 'no_pending_replay'
+/** 待重放轮在受控截止前已执行过非只读工具,调用方须显式传 acknowledgeSideEffects:true 确认重放。 */
+ | 'replay_side_effect_confirmation_required';
 /** SDK 结构化错误基类:`code` 是稳定的可编程分支面,`cause` 携带底层错误(如有) */
 declare class TansrSdkError extends Error {
     readonly code: SdkErrorCode;
@@ -25393,6 +26097,73 @@ type SendBlocksResult = {
     status: 'rejected';
     reason: 'turn_running' | 'operation_running' | 'empty_input' | 'invalid_blocks' | 'invalid_image' | 'image_too_large' | 'context_budget_exceeded';
 };
+
+/** 起轮前业务按轮授权被拒(取消授权或预检超限)的结构化异常,由会话起轮准备流程转为受控重放终态。 */
+declare class TurnAuthorizationDeniedError extends Error {
+    readonly controlState: 'turn_not_authorized' | 'usage_limit_reached';
+    readonly dimension: 'input' | 'output' | 'authorization';
+    readonly reason: string | undefined;
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly consumed: {
+        readonly inTokens: number;
+        readonly outTokens: number;
+    } | undefined;
+    readonly limits: {
+        readonly input: number | null;
+        readonly output: number | null;
+    } | undefined;
+    readonly remaining: {
+        readonly inTokens: number | null;
+        readonly outTokens: number | null;
+    } | undefined;
+    readonly unblockAction: string;
+    constructor(message: string, options?: {
+        controlState?: 'turn_not_authorized' | 'usage_limit_reached';
+        dimension?: 'input' | 'output' | 'authorization';
+        reason?: string;
+        turnId?: string;
+        grantId?: string;
+        consumed?: {
+            readonly inTokens: number;
+            readonly outTokens: number;
+        };
+        limits?: {
+            readonly input: number | null;
+            readonly output: number | null;
+        };
+        remaining?: {
+            readonly inTokens: number | null;
+            readonly outTokens: number | null;
+        };
+        unblockAction?: string;
+        cause?: unknown;
+    });
+    toDetail(): Record<string, unknown>;
+}
+/**
+ * `prepareApplicationPromptTurn` 的输入:先异步预检(`prepare`,如按轮授权与刷新应用提示词)、成功后再以选定的
+ * system 段起真正的一轮(`start`);预检失败按 `errorMessage` 出 turn.error 并保留既有历史。
+ */
+interface ApplicationPromptTurnOptions {
+    sessionId: string;
+    /** 可选指定本轮 turnId(缺省 randomUUID) */
+    turnId?: string;
+    /** 预检失败时原样保留的既有历史；本轮尚未送往模型的输入不记入。 */
+    history: readonly IRMessage[];
+    prepare: (signal: AbortSignal) => Promise<IRSystemSegment[]>;
+    /** 每轮最多调用一次；此后工具循环始终消费该轮选定的 system。 */
+    start: (system: IRSystemSegment[]) => QueryHandle;
+    errorMessage?: (error: unknown) => string;
+    errorScope?: string;
+    /** 预检绝对上限，缺省30秒；即使自定义fetch忽略取消，也能收束本轮。 */
+    prepareTimeoutMs?: number;
+}
+/**
+ * 把「异步预检 → 起轮」包成一个同步返回的 QueryHandle:预检期间的排队输入 / 取消原样接管,
+ * 预检超时(缺省 30 秒)或失败以 turn.started → turn.error → turn.aborted 收束本轮,恒不悬挂。
+ */
+declare function prepareApplicationPromptTurn(options: ApplicationPromptTurnOptions): QueryHandle;
 
 /**
  * 媒体异步任务客户端(四面媒体工具共用):
@@ -25887,6 +26658,62 @@ interface SessionBudgetWiring {
     option: RunQueryBudget;
 }
 
+/** 每轮起轮前向业务服务端(token-server)申请本轮许可的上下文。 */
+interface TurnAuthorizationContext {
+    readonly sessionId: string;
+    readonly turnId: string;
+    readonly replayOfTurnId?: string;
+    readonly signal: AbortSignal;
+}
+/** 业务服务端返回的本轮短票许可。 */
+interface TurnAuthorizationResult {
+    readonly token: string;
+    readonly expiresAt?: string;
+    readonly grantId?: string;
+}
+/** 受控截断轮中已执行过的工具记录(用于重放前副作用安全确认)。 */
+interface PendingReplayToolExecution {
+    readonly callId: string;
+    readonly name: string;
+    readonly readOnly?: boolean;
+}
+/** 因取消授权或输入/输出达限而立即截止的待重放整条状态。 */
+interface PendingReplayTurn {
+    readonly status: 'replay_required';
+    readonly turnId: string;
+    readonly prompts: readonly string[];
+    readonly userBlocks?: readonly SessionUserBlock[];
+    readonly controlState: 'usage_limit_reached' | 'turn_not_authorized';
+    readonly dimension: 'input' | 'output' | 'authorization';
+    readonly cutoffPhase: 'preflight' | 'mid_stream';
+    readonly hasExecutedTools: boolean;
+    readonly executedTools: readonly PendingReplayToolExecution[];
+    readonly consumed?: {
+        readonly inTokens: number;
+        readonly outTokens: number;
+    };
+    readonly limits?: {
+        readonly input: number | null;
+        readonly output: number | null;
+    };
+    readonly remaining?: {
+        readonly inTokens: number | null;
+        readonly outTokens: number | null;
+    };
+    readonly reason?: string;
+    readonly unblockAction?: string;
+    readonly recordedAt: string;
+}
+/** 整条重放受控待重放轮时的可选参数。 */
+interface ReplayPendingTurnOptions {
+    /** 当待重放轮已执行过非只读工具时,必须显式传 true 才允许整条重放。 */
+    readonly acknowledgeSideEffects?: boolean;
+}
+/** 启动整条重放后返回的新旧轮次关联信息。 */
+interface ReplayPendingTurnResult {
+    readonly turnId: string;
+    readonly replayOfTurnId: string;
+}
 /**
  * `createSession` 的选项。三档模型来源互斥:令牌档(`token` + `baseUrl`,模型与能力位由平台 bundle 供给)/
  * 托管档(`model` 为别名字符串,五层配置装配)/ 注入档(`client` + `model` 对象,零配置零 IO);
@@ -25928,6 +26755,12 @@ interface CreateSessionOptions {
     token?: string | (() => string);
     /** 平台 API 基址(令牌档必填,如 https://api.example.com) */
     baseUrl?: string;
+    /**
+     * 每轮会话起轮前的业务按轮许可钩子。每次新轮(含重放轮)启动前调用恰一次,
+     * 返回本轮专属短期令牌(供轮内全部模型/工具循环复用,轮末自动失效,下一轮强制重申);
+     * 拒绝/抛出 TurnAuthorizationDeniedError 即拦截起轮并进入待重放状态(pendingReplay)。
+     */
+    authorizeTurn?: (ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>;
     /**
      * 平台提示帧承接(仅令牌档产生;其余档恒不触发)。平台以 t.warn 结构化告知非致命降级
      * (如 thinking_unavailable_on_face:思考被请求而当前供应商面无从外露,回答照常仅无思考;
@@ -26353,6 +27186,12 @@ interface AgentSessionInit {
     }) => void;
     /** 会话级中断信号:abort → close;监听在 close 时解除。已 aborted 的信号由 createSession 直接 close */
     signal?: AbortSignal;
+    /** TUC-04:按轮授权钩子与当前轮令牌注入槽 + 工具只读判定器。 */
+    authorizeTurn?: (ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>;
+    setActiveTurnToken?: (token: string | undefined) => void;
+    /** TUC-04:解析当前平台上行 meta.sessionId(token 档下为平台会话 ULID,缺席回落本地 sessionId)。 */
+    getPlatformSessionId?: () => string | undefined;
+    isToolReadOnly?: (toolName: string) => boolean | undefined;
     /**
      * 会话预算闸接线(createSession 由 `budget` 选项装配;缺席 = 不接闸、不建账本):`consume` 旁路记账本会话
      * 全部入流事件(内核事件 + 装配层合成的 cost.usage.updated),`option` 逐轮透传 runQuery.budget。
@@ -26426,6 +27265,16 @@ declare class AgentSession {
     sendBlocks(input: readonly SessionUserBlock[]): SendBlocksResult;
     /** 中断当前轮(优雅:事件流走到 turn.aborted);空闲为无害空操作;已关闭 → session_closed(全表同律) */
     interrupt(): void;
+    /** 读取当前处于受控待重放状态的轮次快照(无待重放时返回 null)。 */
+    get pendingReplay(): PendingReplayTurn | null;
+    /**
+     * 解除受控后整条重放待重放轮(分配新 turnId 并携 replayOfTurnId 重新申请按轮许可,
+     * 从干净轮前历史重跑整条用户输入)。若原轮截断前已执行非只读工具,须显式传
+     * `{ acknowledgeSideEffects: true }`,否则抛出 `replay_side_effect_confirmation_required`。
+     */
+    replayPendingTurn(options?: ReplayPendingTurnOptions): Promise<ReplayPendingTurnResult>;
+    /** 丢弃当前待重放受控轮(不重放,清空 pendingReplay)。 */
+    discardPendingReplay(): void;
     /**
      * 模型切换(对后续轮生效;运行中轮不受影响):
      * - 字符串(别名/ref):仅托管模式可用,经装配期 registry 重新解析构造
@@ -26975,6 +27824,33 @@ interface SessionNotice {
 }
 /** notices 有界上限(FIFO,最旧先出;跨轮累积,turn.started 不清——M-08) */
 declare const SESSION_NOTICES_MAX = 20;
+/** 视图层待重放受控态投影(由 turn.error{detail.replayRequired:true} 派生,下一 turn.started 清位) */
+interface SessionViewPendingReplay {
+    readonly controlState: 'usage_limit_reached' | 'turn_not_authorized';
+    readonly dimension: 'input' | 'output' | 'authorization';
+    readonly cutoffPhase: 'preflight' | 'mid_stream';
+    readonly hasExecutedTools: boolean;
+    readonly executedTools: readonly {
+        readonly callId: string;
+        readonly name: string;
+        readonly readOnly?: boolean;
+    }[];
+    readonly consumed?: {
+        readonly inTokens: number;
+        readonly outTokens: number;
+    };
+    readonly limits?: {
+        readonly input: number | null;
+        readonly output: number | null;
+    };
+    readonly remaining?: {
+        readonly inTokens: number | null;
+        readonly outTokens: number | null;
+    };
+    readonly reason?: string;
+    readonly unblockAction?: string;
+    readonly message: string;
+}
 /** 可直接渲染的视图快照(不可变;每次变更整树换新引用) */
 interface SessionViewState {
     readonly status: SessionViewStatus;
@@ -26984,6 +27860,8 @@ interface SessionViewState {
     readonly usage: UsageView;
     /** 最近一条失败形 turn.error(recoverable:false / 缺席)或泵壳源故障;turn.started 清位 */
     readonly lastError?: ErrorView;
+    /** 受控截止后的待重放投影(解除受控后整条重放);下一 turn.started 清位 */
+    readonly pendingReplay?: SessionViewPendingReplay;
     /** 咨询通报(recoverable:true 帧),有界 SESSION_NOTICES_MAX FIFO,跨轮累积 */
     readonly notices: readonly SessionNotice[];
 }
@@ -28777,15 +29655,19 @@ declare const TOKEN_INVALIDATING_CODES: readonly ["unauthorized"];
 /** 令牌径失效码(TOKEN_INVALIDATING_CODES 成员类型) */
 type TokenInvalidatingCode = (typeof TOKEN_INVALIDATING_CODES)[number];
 /** 令牌径 401 `unauthorized` 信封 `detail.reason` 词表(api `src/auth/app-token.ts` 失效形各标其一)。 */
-declare const APP_TOKEN_REJECT_REASONS: readonly ["revoked", "expired", "invalid", "unknown_app", "missing", "check_unavailable"];
+declare const APP_TOKEN_REJECT_REASONS: readonly ["revoked", "expired", "invalid", "unknown_app", "missing", "check_unavailable", "turn_revoked", "user_not_authorized"];
 /** 令牌径 401 信封 `detail.reason` 的取值(APP_TOKEN_REJECT_REASONS 成员类型) */
 type AppTokenRejectReason = (typeof APP_TOKEN_REJECT_REASONS)[number];
 /** 词表中的瞬态子集:收到此 reason **不**失效缓存、**不**重铸(平台校验依赖不可用,重铸无益)。 */
 declare const APP_TOKEN_TRANSIENT_REASONS: readonly ["check_unavailable"];
+/** 不可自动重铸子集:收到此 reason 仅逐出缓存、**禁止**静默重铸重试(防绕过按轮/用户停权)。 */
+declare const APP_TOKEN_NON_RETRYABLE_REASONS: readonly ["turn_revoked", "user_not_authorized"];
 /** `code` 是否令牌径失效码(TOKEN_INVALIDATING_CODES 成员判) */
 declare function isTokenInvalidatingCode(code: string): code is TokenInvalidatingCode;
 /** `reason` 是否瞬态(不失效、不重铸);缺席 / 词表外 = false(按失效处置,与 api 端同向) */
 declare function isTransientAppTokenReason(reason: unknown): boolean;
+/** `reason` 是否不可自动重铸(逐出缓存但禁止静默重铸);缺席 / 词表外 = false */
+declare function isNonRetryableAppTokenReason(reason: unknown): boolean;
 
 /** `createPlatformImageGenProvider` 的材料:公共网关材料 + 授权图像模型集 */
 interface CreatePlatformImageGenProviderOptions extends PlatformMediaProviderOptions {
@@ -29021,28 +29903,6 @@ declare function appSingleStageProtocolFingerprintFor(maxTokens?: number): strin
 /** 应用单阶段协议指纹(资格证据 / 缓存标签 / 报告 summary 的键;值以运行时计算为准) */
 declare const APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT: string;
 
-/**
- * `prepareApplicationPromptTurn` 的输入:先异步预检(`prepare`,如刷新应用提示词)、成功后再以选定的
- * system 段起真正的一轮(`start`);预检失败按 `errorMessage` 出 turn.error 并保留既有历史。
- */
-interface ApplicationPromptTurnOptions {
-    sessionId: string;
-    /** 预检失败时原样保留的既有历史；本轮尚未送往模型的输入不记入。 */
-    history: readonly IRMessage[];
-    prepare: (signal: AbortSignal) => Promise<IRSystemSegment[]>;
-    /** 每轮最多调用一次；此后工具循环始终消费该轮选定的 system。 */
-    start: (system: IRSystemSegment[]) => QueryHandle;
-    errorMessage?: (error: unknown) => string;
-    errorScope?: string;
-    /** 预检绝对上限，缺省30秒；即使自定义fetch忽略取消，也能收束本轮。 */
-    prepareTimeoutMs?: number;
-}
-/**
- * 把「异步预检 → 起轮」包成一个同步返回的 QueryHandle:预检期间的排队输入 / 取消原样接管,
- * 预检超时(缺省 30 秒)或失败以 turn.started → turn.error → turn.aborted 收束本轮,恒不悬挂。
- */
-declare function prepareApplicationPromptTurn(options: ApplicationPromptTurnOptions): QueryHandle;
-
 /** 仅刷新应用提示词字段；模型、工具和权限仍由原会话装配管理。 */
 interface ApplicationPromptSnapshot {
     systemPrompt?: string;
@@ -29084,5 +29944,5 @@ declare function createApplicationPromptRefresher(options: {
  */
 declare function createSession(options?: CreateSessionOptions): Promise<AgentSession>;
 
-export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppPlatformSchema, AppQuotaSchema, AppTokenRequestSchema, AppTokenResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, UnavailableChannel, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
-export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppPlatform, AppQuota, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };
+export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_NON_RETRYABLE_REASONS, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppEndUserControlPutRequestSchema, AppEndUserControlResponseSchema, AppPlatformSchema, AppQuotaSchema, AppTokenGrantScopeSchema, AppTokenPolicySchema, AppTokenRequestSchema, AppTokenResponseSchema, AppTokenRevokeRequestSchema, AppTokenRevokeResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, TurnAuthorizationDeniedError, TurnIdSchema, UnavailableChannel, UsageControlPolicySchema, UsageDimensionLimitSchema, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isNonRetryableAppTokenReason, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
+export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppEndUserControlPutRequest, AppEndUserControlResponse, AppPlatform, AppQuota, AppTokenGrantScope, AppTokenPolicy, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, AppTokenRevokeRequest, AppTokenRevokeResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PendingReplayToolExecution, PendingReplayTurn, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, ReplayPendingTurnOptions, ReplayPendingTurnResult, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewPendingReplay, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TurnAuthorizationContext, TurnAuthorizationResult, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageControlPolicy, UsageDimensionLimit, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };

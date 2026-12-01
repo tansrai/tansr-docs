@@ -4245,7 +4245,7 @@
             }
           },
           "403": {
-            "description": "app_disabled / app_ip_denied / license_required",
+            "description": "app_disabled / app_ip_denied / license_required / turn_not_authorized(终端用户已被停权或应用要求按轮授权)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4256,6 +4256,309 @@
           },
           "429": {
             "description": "plan_concurrency_exceeded(enforce)/ plan_end_users_exceeded(test 档 100;detail.limit/used)/ rate_limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-tokens/revoke": {
+      "post": {
+        "summary": "按单票、单轮或终端用户实时吊销应用短期令牌，并可同步禁止该终端用户继续发起新会话轮",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTokenRevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "实时吊销结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTokenRevokeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request / validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid / nonce_replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_disabled / app_ip_denied / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-end-users/{endUserId}/control": {
+      "get": {
+        "summary": "查询指定终端用户的实时会话许可状态、独立输入/输出用量上限及当前累计与剩余额度",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "endUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "终端用户标识"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "终端用户许可与用量控制状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppEndUserControlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed(endUserId 形制)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_disabled / app_ip_denied / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "设置或更新终端用户的实时会话许可与显式输入/输出用量控制策略，并支持重置周期累计解除受控",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "endUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "终端用户标识"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppEndUserControlPutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的终端用户许可与用量控制状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppEndUserControlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request / validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid / nonce_replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_disabled / app_ip_denied / forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -6988,7 +7291,7 @@
             }
           },
           "403": {
-            "description": "model_not_authorized / app_disabled / app_ip_denied",
+            "description": "model_not_authorized / app_disabled / app_ip_denied / turn_not_authorized(当前轮未获许可或授权已取消,detail 携 replayRequired)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7008,7 +7311,7 @@
             }
           },
           "429": {
-            "description": "rate_limited(key 级 60s 窗,携 Retry-After;App 总闸 quota.rpm 触顶 detail.scope:\"app\";SC-34 登记出口的 app_user 令牌径按每终端用户桶计,同一 perMinute 上限,触顶 detail.scope:\"endUser\";既有 k 径信封不变)/ quota_exceeded(T-A17 策略包日 token 上限,UTC+8 日界,detail.limit/used/resetAt;T-A23 起计数在占位阶段原子预留(含在途),结算按实结差额校正)",
+            "description": "rate_limited(key 级 60s 窗,携 Retry-After;App 总闸 quota.rpm 触顶 detail.scope:\"app\";SC-34 登记出口的 app_user 令牌径按每终端用户桶计,同一 perMinute 上限,触顶 detail.scope:\"endUser\";既有 k 径信封不变)/ quota_exceeded(T-A17 策略包日 token 上限,UTC+8 日界,detail.limit/used/resetAt;T-A23 起计数在占位阶段原子预留(含在途),结算按实结差额校正)/ usage_limit_reached(终端用户或单轮输入/输出用量达到限制并立即截止,detail 携 dimension/cutoffPhase/replayRequired)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39802,6 +40105,7 @@
                   "token_expired",
                   "tts_not_configured",
                   "tts_quota_exceeded",
+                  "turn_not_authorized",
                   "unauthorized",
                   "upstream_connect_timeout",
                   "upstream_disconnected",
@@ -39811,6 +40115,7 @@
                   "upstream_timeout",
                   "upstream_total_timeout",
                   "upstream_ttfb_timeout",
+                  "usage_limit_reached",
                   "validation_failed",
                   "videogen_not_configured",
                   "videogen_quota_exceeded",
@@ -52368,6 +52673,38 @@
                 "type": "null"
               }
             ]
+          },
+          "tokenPolicy": {
+            "description": "应用级按轮授权与用量策略(requireTurnGrant / requireExplicitUsageControl / maxTurnTtlSeconds):缺席=不动;null=清档回缺省全关",
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "requireTurnGrant": {
+                    "type": "boolean"
+                  },
+                  "requireExplicitUsageControl": {
+                    "type": "boolean"
+                  },
+                  "maxTurnTtlSeconds": {
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 86400,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -54541,6 +54878,37 @@
                         "type": "boolean"
                       }
                     }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokenPolicy": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "requireTurnGrant": {
+                    "type": "boolean"
+                  },
+                  "requireExplicitUsageControl": {
+                    "type": "boolean"
+                  },
+                  "maxTurnTtlSeconds": {
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 86400,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               },
@@ -56928,6 +57296,37 @@
                             "type": "boolean"
                           }
                         }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tokenPolicy": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "properties": {
+                      "requireTurnGrant": {
+                        "type": "boolean"
+                      },
+                      "requireExplicitUsageControl": {
+                        "type": "boolean"
+                      },
+                      "maxTurnTtlSeconds": {
+                        "anyOf": [
+                          {
+                            "minimum": 60,
+                            "maximum": 86400,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   },
@@ -62661,6 +63060,134 @@
             "minimum": 60,
             "maximum": 86400,
             "type": "integer"
+          },
+          "grantScope": {
+            "anyOf": [
+              {
+                "const": "session",
+                "type": "string"
+              },
+              {
+                "const": "turn",
+                "type": "string"
+              }
+            ]
+          },
+          "turnId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "sessionId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "replayOfTurnId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "usageControl": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unlimited",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode",
+                  "input",
+                  "output"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "limited",
+                    "type": "string"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "output": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -62688,6 +63215,592 @@
           },
           "endUserId": {
             "pattern": "^[\\x21-\\x7E]{1,128}$",
+            "type": "string"
+          },
+          "grantId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "grantScope": {
+            "anyOf": [
+              {
+                "const": "session",
+                "type": "string"
+              },
+              {
+                "const": "turn",
+                "type": "string"
+              }
+            ]
+          },
+          "turnId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "usageControl": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unlimited",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode",
+                  "input",
+                  "output"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "limited",
+                    "type": "string"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "output": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "AppTokenRevokeRequest": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "scope",
+              "grantId"
+            ],
+            "properties": {
+              "scope": {
+                "const": "grant",
+                "type": "string"
+              },
+              "grantId": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 256,
+                "type": "string"
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "scope",
+              "endUserId",
+              "turnId"
+            ],
+            "properties": {
+              "scope": {
+                "const": "turn",
+                "type": "string"
+              },
+              "endUserId": {
+                "pattern": "^[\\x21-\\x7E]{1,128}$",
+                "type": "string"
+              },
+              "turnId": {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 256,
+                "type": "string"
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "scope",
+              "endUserId"
+            ],
+            "properties": {
+              "scope": {
+                "const": "end_user",
+                "type": "string"
+              },
+              "endUserId": {
+                "pattern": "^[\\x21-\\x7E]{1,128}$",
+                "type": "string"
+              },
+              "disableFutureTurns": {
+                "type": "boolean"
+              },
+              "reason": {
+                "maxLength": 256,
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AppTokenRevokeResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revoked",
+          "scope"
+        ],
+        "properties": {
+          "revoked": {
+            "const": true,
+            "type": "boolean"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "const": "grant",
+                "type": "string"
+              },
+              {
+                "const": "turn",
+                "type": "string"
+              },
+              {
+                "const": "end_user",
+                "type": "string"
+              }
+            ]
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "endUserId": {
+            "pattern": "^[\\x21-\\x7E]{1,128}$",
+            "type": "string"
+          },
+          "turnId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "authEpoch": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "authorized": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AppEndUserControlPutRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "authorized",
+          "usageControl"
+        ],
+        "properties": {
+          "authorized": {
+            "type": "boolean"
+          },
+          "usageControl": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unlimited",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode",
+                  "input",
+                  "output"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "limited",
+                    "type": "string"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "output": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "resetUsage": {
+            "type": "boolean"
+          },
+          "periodKey": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AppEndUserControlResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "endUserId",
+          "authorized",
+          "authEpoch",
+          "usageEpoch",
+          "periodKey",
+          "usageControl",
+          "consumed",
+          "remaining",
+          "controlled",
+          "updatedAt"
+        ],
+        "properties": {
+          "endUserId": {
+            "pattern": "^[\\x21-\\x7E]{1,128}$",
+            "type": "string"
+          },
+          "authorized": {
+            "type": "boolean"
+          },
+          "authEpoch": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "usageEpoch": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "periodKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usageControl": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unlimited",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode",
+                  "input",
+                  "output"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "limited",
+                    "type": "string"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "output": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "consumed": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "inTokens",
+              "outTokens"
+            ],
+            "properties": {
+              "inTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outTokens": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          },
+          "remaining": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "inTokens",
+              "outTokens"
+            ],
+            "properties": {
+              "inTokens": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outTokens": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "controlled": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "minLength": 1,
             "type": "string"
           }
         }
@@ -68875,6 +69988,10 @@
       "status": 429
     },
     {
+      "code": "turn_not_authorized",
+      "status": 403
+    },
+    {
       "code": "unauthorized",
       "status": 401,
       "x-invalidates-token": true,
@@ -68885,10 +70002,16 @@
           "invalid",
           "unknown_app",
           "missing",
-          "check_unavailable"
+          "check_unavailable",
+          "turn_revoked",
+          "user_not_authorized"
         ],
         "transient": [
           "check_unavailable"
+        ],
+        "nonRetryable": [
+          "turn_revoked",
+          "user_not_authorized"
         ]
       }
     },
@@ -68924,6 +70047,10 @@
     {
       "code": "upstream_ttfb_timeout",
       "status": 504
+    },
+    {
+      "code": "usage_limit_reached",
+      "status": 429
     },
     {
       "code": "validation_failed",
