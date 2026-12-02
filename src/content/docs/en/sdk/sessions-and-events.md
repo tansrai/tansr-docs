@@ -17,7 +17,7 @@ sources:
   - tansr-cli:doc/11-用户手册.md
   - tansr-cli:packages/sdk/CHANGELOG.md
   - tansr-cli:doc/release/REL-FULL-20261010-核心发行准备.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 The SDK's division of labour in one sentence: **the agent loop belongs to the SDK, the interaction experience belongs to you**. You provide the UI (or no UI), the business functions and the permission confirmation flow; the SDK provides model access, tool execution, the event stream and state projection. This page is about the event stream, the main trunk.
@@ -162,7 +162,52 @@ Relative to 0.18.1, the `src` changes of `@tansr/sdk` 0.19.0 (2026-10-10, shippe
 - **`SpeakInput.voiceRef?`**: the token tier's direct `session.platform.speak()` can name an application-private voice resource, mutually exclusive with the system `voice`.
 - **`AppQuotaSchema` / `AppQuota` and the contract types for realtime connections and temporary document uploads**: exports of types and zod shapes only; in-process sessions do not consume them.
 
-When a conversation runs long, the goal changes, or you hand work to subagents, see [Long sessions, handoff, and subagents](/en/sdk/handoff-and-subagents/). The `@tansr/sdk` 0.20.1 and CLI 0.11.0 you install today do not include the calls on that page.
+When a conversation runs long, the goal changes, or you hand work to subagents, see [Long sessions, handoff, and subagents](/en/sdk/handoff-and-subagents/).
+
+## Per-turn authorization, dual-channel tokens, and durable pendingReplay (since 0.24.0 / 0.25.0)
+
+If your product checks per-user entitlements, balance, or usage limits before every turn and needs **zero partial-message corruption on cutoff plus clean whole-turn replay after recovery**, `@tansr/sdk` **0.24.0** (core TUC loop) and **0.25.0** (dual-channel token routing and durable `pendingReplay`) add three capabilities (callers omitting `authorizeTurn` see zero behaviour change):
+
+1. **Control-plane vs. execution-plane dual-channel token separation (`requireTurnGrant`)**:
+   - Your backend still issues a stable session bootstrap token (`scope: 'session'`) passed as `createSession({ token, authorizeTurn })`. When the app enables `tokenPolicy.requireTurnGrant: true` in the console or management API, billable execution endpoints strictly require a per-turn grant (`scope: 'turn'`).
+   - With `authorizeTurn` configured, the SDK routes tokens by path: non-billable control-plane calls (`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`) always prefer the session bootstrap token (falling back to a read-only turn grant only if a static bootstrap token receives 401 after an auth-epoch bump), while billable execution endpoints (`/t1/exchange`, `/t1/websearch`, `/t1/imagegen`, etc.) always carry the active turn token. Multi-step tool loops within the same turn reuse that turn token; the token is cleared at turn end and re-requested on the next turn.
+   - `authorizeTurn(req)` receives `platformSessionId`, `turn`, `turnId`, `replayOfTurnId` (populated automatically on replay), and `signal`. Your backend mints the short-lived turn token via `POST /v1/app-tokens` with `{ endUserId, scope: 'turn', sessionId: platformSessionId, turnId, usageControl }`. When your backend denies authorization (403/429), the SDK normalizes it to `TurnAuthorizationDeniedError` (with `.controlState`), makes zero model calls, and leaves history untouched.
+
+2. **Controlled cutoff, history rollback, and durable `pendingReplay` recovery**:
+   - When a turn is terminated mid-flight due to `authorization_revoked` or `usage_limit_reached`, the kernel emits `msg.retracted`, prevents partial text from committing to history, rolls history back to the pre-turn baseline, and populates `session.pendingReplay` (projected into `SessionView.state.pendingReplay`).
+   - Since **0.25.0**, `SessionRecordMeta.pendingReplay` and `SessionStore.recordPendingReplay(sessionId, pending | null)` are natively persisted by `createFileSessionStore`. After a client restart or `createSession({ resume })`, both `session.pendingReplay` and the initial `createSessionView(session)` snapshot hydrate automatically.
+
+3. **Whole-turn replay and explicit discard**:
+   - Once the user tops up or authorization is restored, call `await session.replayPendingTurn({ acknowledgeSideEffects? })` (which passes `replayOfTurnId` into `authorizeTurn`). If any non-read-only tool ran before the cutoff, the SDK refuses replay unless `{ acknowledgeSideEffects: true }` is explicitly confirmed.
+   - To abandon the pending turn, call `await session.discardPendingReplay()`. Since **0.25.0**, this clears `session.pendingReplay`, clears the persisted store record, and immediately updates all attached `SessionView` instances (also exported via `clearSessionViewPendingReplay` and `view.clearPendingReplay()`).
+
+```ts
+import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
+
+const session = await createSession({
+  baseUrl,
+  store,
+  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
+  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+    const res = await fetch(`${yourBackend}/api/turns/authorize`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      signal,
+    });
+    const body = await res.json();
+    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
+    return { token: body.token, expiresAt: body.expiresAt };
+  },
+});
+
+const view = createSessionView(session);
+if (session.pendingReplay) {
+  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
+  // Or discard: await session.discardPendingReplay();
+}
+```
 
 ## Related
 

@@ -18,7 +18,7 @@ sources:
   - tansr-cli:doc/rfc/RFC-UAPI-1-统一信封与canonical单模块.md
   - tansr-cli:doc/90-SDK技术手册.md
   - tansr-cli:packages/server/CHANGELOG.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 There are four event streams under `/api`, and the payload of each frame is defined by the owning domain subcontract. The unified event envelope does not change those payloads; when you **explicitly ask for it**, it wraps every frame in an outer shell of the same shape, so that streams from different domains can be handled by one piece of code that asks "which domain is this, where is the cursor, is there a terminal state".
@@ -94,8 +94,8 @@ The five cursors are not interchangeable: resume the session stream only with `e
 | Stream | Event | `terminalStatus` |
 |---|---|---|
 | Session | `turn.completed`, `session.ended` | `completed` |
-| Session | `turn.aborted`; `turn.error` with `recoverable === false` | `aborted` |
-| Session | `server.*` control frames, `msg.*`, `tool.*`, unknown types | `null` |
+| Session | `turn.aborted` (including controlled cutoffs `authorization_revoked` / `usage_limit_reached`); `turn.error` with `recoverable === false` | `aborted` |
+| Session | `server.*` control frames, `msg.*` (including `msg.retracted`), `tool.*`, unknown types | `null` |
 | Archive | `material.status`: `received` is `accepted` (acceptance only); `core-consumed` is `completed`; `rejected` is `aborted`; `pending` / `verified` is `null` | as stated |
 | Archive | `binding.status`: `closed` is `completed`; `active` / `backpressured` / `closing` is `null` | as stated |
 | Archive | `archive.status`, `archive.records-available`, `material.request` | `null` |

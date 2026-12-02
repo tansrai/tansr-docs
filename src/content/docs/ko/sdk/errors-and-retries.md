@@ -15,7 +15,7 @@ sources:
   - tansr-cli:packages/server/CHANGELOG.md
   - tansr-cli:packages/api-client/CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-11-06'
+lastVerified: '2026-12-02'
 ---
 
 SDK는 결코 `process.exit`하지 않습니다. 오류는 세 출구에서만 나옵니다. 어셈블리 시점 / 옵션 시점에는 `TansrSdkError`로 throw되고, 실행 시점의 모델과 도구 오류는 항상 이벤트 스트림으로 표현되며(`turn.error` / `tool.failed` / `turn.aborted`), 플랫폼 게이트웨이의 오류 코드는 이 둘의 페이로드 안에 들어 있습니다. 먼저 어느 종류인지 가린 뒤 재시도 여부를 정하세요.
@@ -101,6 +101,14 @@ try {
 | [`validation_failed`](/errors/codes#validation_failed) / [`bad_request`](/errors/codes#bad_request) | 400 | 페이로드 형태가 잘못됨. 메시지를 읽고 요청을 고칠 것 |
 | [`session_archived`](/errors/codes#session_archived) | 410 | 플랫폼 세션이 아카이브됨(30일 비활성 임대 만료 후). 이 세션은 더 이어 갈 수 없고 `resume`은 실패하므로 새 세션을 만들 것 |
 | [`context_window_exceeded`](/errors/codes#context_window_exceeded) | 400 | 요청이 모델의 컨텍스트 창을 초과. 먼저 `compact()`하거나 더 큰 창의 모델로 바꿀 것 |
+| [`turn_not_authorized`](/errors/codes#turn_not_authorized) | 403 | 턴별 단기 토큰이 누락·만료되었거나 다른 세션/턴에 바인딩되었거나, `requireTurnGrant: true` 환경에서 세션 토큰만 전송됨. **자동 재시도 없음**: `detail.reason`(`turn_grant_required`, `turn_revoked`, `user_not_authorized` 등)과 `detail.replayRequired: true`를 포함하며 해제 후 `replayPendingTurn()`으로 명시 재전송 |
+| [`usage_limit_reached`](/errors/codes#usage_limit_reached) | 429 | 최종 사용자 또는 턴별 입력/출력 사용량 상한 도달. **자동 재시도 없음**: `detail.scope`, `detail.reason`, `detail.replayRequired: true`를 포함하며 커널이 `msg.retracted`와 `turn.aborted { reason: 'usage_limit_reached' }`를 발행하고 `pendingReplay`를 기록 |
+
+### 턴 인가 거부 및 재발급 불가 401 (SDK 0.24.0 / Serve 0.18.0부터)
+
+- **`TurnAuthorizationDeniedError`**: `authorizeTurn` 콜백이 거부하면(백엔드 403/429 등) SDK가 `.controlState`를 포함한 예외로 정규화하며, 모델 호출도 기록 오염도 발생하지 않습니다.
+- **재발급 불가 401**: `@tansr/sdk`는 `APP_TOKEN_NON_RETRYABLE_REASONS = ['turn_revoked', 'user_not_authorized']`를 제공합니다. 플랫폼 401 응답에 이 사유가 포함되면 SDK와 `@tansr/serve`는 캐시만 비우고 **자동 재발급하지 않으며**, `authorization_revoked`로 턴을 종료하고 `pendingReplay`에 기록합니다.
+- **제어된 종료 사유**: `turn.aborted.reason`에 `'authorization_revoked'`(CLI headless 종료 코드 `2`)와 `'usage_limit_reached'`(종료 코드 `3`)가 추가되었으며 CLI 0.16.0부터 4개 언어 레이블이 지원됩니다.
 
 ### 비채팅 작업의 `errorCode`
 

@@ -10,9 +10,22 @@
 (sdk 面见 `packages/sdk/CHANGELOG.md`)。版本号 = `packages/server/package.json`(包目录 `server`,发布名 `@tansr/serve`);
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.6.0 之前的历史见 git(`git log -- packages/server`)。
 
+## 0.19.0 — 2026-12-02
+
+已发布（源码 `9b70e230`，npm `@tansr/serve@0.19.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.19.0.md`](../../doc/release/serve-0.19.0.md)；git tag `@tansr/serve@0.19.0` 按 D24 本地留档不推）。新增原生按轮授权钩子（`ServeAuthorizeTurnHook` / `ServeTurnAuthorizationContext` / `ServeTurnAuthorizationResult` / `TurnAuthorizationDeniedError`）与 `pendingReplay` 存储持久化（`AgentStoredPendingReplay` / `ServeAgentSessionStore.recordPendingReplay`），按 0.x 规则推进 minor。
+
+- **平台内置形原生 `authorizeTurn` 钩子与双通道令牌分离（D3 / D6）**：
+  - `PlatformAgentSessionOptions`、`PlatformServeSessionFactoryOptions` 与 `ServeSessionExtras` 新增可选 `authorizeTurn(ctx)` 钩子（上下文携带 `endUserId`、`sessionId`、`platformSessionId`、`turn`、`turnId`、`replayOfTurnId`、`prompts`、`signal`），并在公共入口导出 `ServeAuthorizeTurnHook`、`ServeTurnAuthorizationContext`、`ServeTurnAuthorizationResult` 与 `TurnAuthorizationDeniedError`。
+  - `createPlatformSessionAssembler` 在 `refreshingFetch` 层按路径分离控制面（`/t1/config`、`/t1/heartbeat` 等始终走会话引导票与自动续票）与执行面（`/t1/exchange` 与平台工具优先走当前轮短票，轮末即刻清除且 401/403 零静默重铸）；钩子拒权时零模型出网、历史零污染并直接进入 `pendingReplay`，重放时自动传递 `replayOfTurnId`。
+  - **对你意味着**：自托管 `@tansr/serve` 可在应用开启 `requireTurnGrant: true` 时原生完成「会话引导票 + 逐轮短票」闭环，无需自写代理或绕过工厂。**迁移**：未传 `authorizeTurn` 的既有部署零行为变化。
+- **`pendingReplay` 持久化与跨热槽恢复（D4）**：
+  - `AgentStoredSessionMeta` 新增可选 `pendingReplay?: AgentStoredPendingReplay`，`ServeAgentSessionStore` 新增可选 `recordPendingReplay(endUserId, sessionId, pending | null, owner?)`；`createSessionLogServeStore` 与 `createTransactionalServeAgentSessionStore` 均已原生实现。
+  - 热槽回收或进程重启后经 `resume` 恢复的会话自动水合 `pendingReplay`，`GET /v2/sessions/:id` 准确暴露并可继续执行 `replay-pending-turn` 或 `DELETE pending-replay`。
+  - **对你意味着**：受控截止状态在多实例切换、热槽逐出与服务重启后不再丢失。**迁移**：自定义 `ServeAgentSessionStore` 可按需实现可选 `recordPendingReplay`，缺席时退回内存持有。
+
 ## 0.18.0 — 2026-12-01
 
-候发准备（REL-20261201-1，最终发布状态以 [`doc/release/serve-0.18.0.md`](../../doc/release/serve-0.18.0.md) 为准）。相对 `@tansr/serve@0.17.0` 公共导出集实测 **+6 / −0 / ~3**（零删除），会话合同 `MANIFEST` 升至 revision 17，统一 API `api-manifest` 升至 revision 27（围栏操作目录 87 → 89），按 0.x 规则推进 minor。
+已发布（源码 `18a5b014`，npm `@tansr/serve@0.18.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.18.0.md`](../../doc/release/serve-0.18.0.md)）。相对 `@tansr/serve@0.17.0` 公共导出集实测 **+6 / −0 / ~3**（零删除），会话合同 `MANIFEST` 升至 revision 17，统一 API `api-manifest` 升至 revision 27（围栏操作目录 87 → 89），按 0.x 规则推进 minor。
 
 - **实时吊销停重铸与受控待重放 HTTP / 统一 API 入口（TUC-04，contract-v0.32）**：
   - `refreshingFetch` 在收到 401 携 `APP_TOKEN_NON_RETRYABLE_REASONS`（`'turn_revoked'` / `'user_not_authorized'`）时仅逐出本地令牌缓存、**零自动重铸**，杜绝停权后静默续票绕过（传统会话级 `'revoked'` 与 `'expired'` 按 `V-C-23` 保持单次重铸兼容）。

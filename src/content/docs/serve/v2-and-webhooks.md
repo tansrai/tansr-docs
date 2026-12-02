@@ -22,7 +22,7 @@ sources:
   - tansr-cli:doc/90-SDK技术手册.md
   - tansr-cli:examples/serve-demo/README.md
   - tansr-android:README.md
-lastVerified: '2026-10-15'
+lastVerified: '2026-12-02'
 ---
 
 `/v2` 是 `@tansr/serve` 的多会话协议面：SSE 下行、POST 上行，内核事件直接下发、由客户端归约。更早的公开包（Android 0.4.0 及以前、iOS 0.3.0、鸿蒙 HAR 0.1.0）封装的正是这套协议；Android 0.5.0、iOS 0.4.0、鸿蒙 HAR 0.2.0 起只走 `/api`。如果你自己写客户端，或者要接服务端半场的 webhook，这一篇是你需要的全部事实。本页按 `@tansr/serve` 0.15.1（2026-10-10 发布，当前 npm `latest`）核对；`/v2` 的端点、载荷与 SSE 帧字节自 0.9.0 以来未变，0.15.0 起只在响应头上多了退役标记（见下段）。
@@ -64,6 +64,17 @@ lastVerified: '2026-10-15'
 | `GET /v2/sessions/:id/checkpoints/:cid/export` · `POST /v2/sessions/:id/checkpoints/import` | 快照导出 / 导入（自包含字节） | `200 application/octet-stream` / `201 CheckpointMeta` |
 | `POST /v2/sessions/:id/cwd` | 会话工作目录中途切换（空闲期；须宿主配 `cwdPolicy`） | `200 { cwd, from }` |
 | `POST /v2/sessions/:id/audio/transcriptions` · `POST /v2/sessions/:id/audio/speech` | 音频直连（服务端代打平台语音面，不进历史不签事件） | `200 TranscriptData` / `200 SpeechData` |
+| `POST /v2/sessions/:id/replay-pending-turn` | 重放受控截止的待重放轮（`{ acknowledgeSideEffects?: boolean }`；0.18.0 起，`/api` 操作 `session.pending_replay.replay`） | `202 { sessionId, accepted: true }` |
+| `DELETE /v2/sessions/:id/pending-replay` | 显式放弃当前待重放轮（0.18.0 起，`/api` 操作 `session.pending_replay.discard`） | `200 { sessionId, discarded: boolean }` |
+
+### 受控截止与 `pendingReplay` 持久化恢复（0.18.0 / 0.19.0 起）
+
+当会话因按轮授权被拒 / 吊销（`authorization_revoked`）或输入 / 输出用量触顶（`usage_limit_reached`）被受控截断时：
+
+- `GET /v2/sessions/:id`、`GET /v2/sessions/:id/state` 与 `/api` 同义端点加法返回可选 `pendingReplay` 字段（含 `turnId`、`reason`、`controlState` 与 `executedSideEffectTools` 等摘要）。
+- 自 `@tansr/serve` **0.19.0** 起，`AgentStoredSessionMeta` 新增可选 `pendingReplay?: AgentStoredPendingReplay`，`ServeAgentSessionStore` 新增可选 `recordPendingReplay(endUserId, sessionId, pending | null, owner?)`（内置 `createSessionLogServeStore` 与 `createTransactionalServeAgentSessionStore` 均已原生实现）。热槽逐出、多实例切换或进程重启后经 `resume` 恢复会话时，`pendingReplay` 自动从存储水合，不会丢失。
+- 解除停权或恢复配额后，客户端可调 `POST /api/sessions/:id/replay-pending-turn`（或 `/v2` 同义端点）整条重放；若 `executedSideEffectTools` 非空，必须显式传入 `{ acknowledgeSideEffects: true }`，否则拒绝以防重复执行外部副作用。若用户放弃该轮，调用 `DELETE /api/sessions/:id/pending-replay` 同步清零内存与存储状态。
+- 轮末出站 webhook 的 `reason` 字段在受控截止时会如实携带 `'authorization_revoked'` 或 `'usage_limit_reached'`，接收方同样按「已知值专项 + 未知值兜底」处理即可。
 
 创建请求的关键可选键：`prompt`、`model`、`tools`（只减不增的白名单）、`clientTools`（远程工具申报，见下）、`capabilitiesProfile`（服务端持档名，内置 `mobile-default`）、`thinking: { budget }`、`cwd`（绝对路径；缺省无策略 = 不接受）、`resume: { sessionId }`、`fork: { sessionId, checkpointId }`（与 resume 互斥）。`endUser: { id }` 可省略，在场且与鉴权产物不符即 403。`messages` 支持 `{ prompt }` 或 `{ blocks: [{ t: 'text', text } | { t: 'image', mime, data }] }`，二选一；运行中注入 `blocks` 恒 `422 midturn_blocks_rejected`。
 

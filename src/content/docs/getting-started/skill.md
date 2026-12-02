@@ -1,6 +1,6 @@
 ---
 title: 用编程助手做产品
-description: 在 Codex、Cursor 等编程助手里安装已发布的 @tansr/skill 0.1.6，用一句话描述产品，由助手完成界面、业务工具和 Tansr 接线。安装不创建账号、不调用模型、不部署应用。
+description: 在 Codex、Cursor 等编程助手里安装已发布的 @tansr/skill 0.2.1，用一句话描述产品，由助手完成界面、业务工具和 Tansr 接线。安装不创建账号、不调用模型、不部署应用。
 zone: docs
 category: getting-started
 related:
@@ -8,21 +8,21 @@ related:
   - getting-started/serve
   - unified-api/clients
   - security
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 Tansr Skill 是装进编程助手的开发指引，不是应用运行时里的技能，也不是 `@tansr/sdk`。你描述想做的产品，助手按这份指引完成可运行的界面、业务数据和 Tansr 接线。安装本身不创建平台账号、不调用模型、不部署应用。
 
-已发布的安装包是 npm 上的 `@tansr/skill` **0.1.6**（2026-10-09 起 `latest` 与 `next` 都指向它）。包内有 .NET、Go、Rust、Python、C++ 的参考；公开包版本仍以本站[各语言客户端](/unified-api/clients/)为准。不要安装 `0.1.5`：它在写入前以 `INVALID_RELEASE` 退出，并已标记废弃。`0.1.4` 没有作为 `latest` 分发。
+已发布的安装包是 npm 上的 `@tansr/skill` **0.2.1**（2026-12-02 起 `latest` 与 `next` 都指向它，同步对齐 `@tansr/sdk@0.25.0`、`@tansr/serve@0.19.0`、`@tansr/cli@0.16.0`、`@tansr/api-client@0.7.0` 与 `@tansr/protocol@0.5.0`，并在全部起步模板中提供按轮短票授权 `authorizeTurn`、控制面与执行面双通道分离 `requireTurnGrant` 及持久化 `pendingReplay` 示范）。包内有 .NET、Go、Rust、Python、C++ 的参考；公开包版本仍以本站[各语言客户端](/unified-api/clients/)为准。不要安装 `0.1.5`：它在写入前以 `INVALID_RELEASE` 退出，并已标记废弃。`0.1.4` 没有作为 `latest` 分发。
 
 ## 安装
 
 需要 Node.js ≥ 22.19 和 npm。在准备开发产品的目录执行。下面以 Codex 的项目范围为例；换助手时只改 `--host`，换「所有项目都能用」时把 `project` 改成 `user`。
 
 ```sh
-npx --yes @tansr/skill@0.1.6 hosts
-npx --yes @tansr/skill@0.1.6 preview --host codex --scope project
-npx --yes @tansr/skill@0.1.6 install --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 hosts
+npx --yes @tansr/skill@0.2.1 preview --host codex --scope project
+npx --yes @tansr/skill@0.2.1 install --host codex --scope project --yes
 ```
 
 先看 `preview` 要写入的路径。有冲突时安装器保留已有内容。一次只安装所选的一处。
@@ -65,10 +65,10 @@ Kimi 的项目安装要从 Git 根目录执行。自定义配置根、环境变�
 把 `--host` 和 `--scope` 换成安装时的同一组：
 
 ```sh
-npx --yes @tansr/skill@0.1.6 status --host codex --scope project
-npx --yes @tansr/skill@0.1.6 update --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 rollback --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 uninstall --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 status --host codex --scope project
+npx --yes @tansr/skill@0.2.1 update --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 rollback --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 uninstall --host codex --scope project --yes
 ```
 
 `status` 只检查文件，不证明助手已加载。`rollback` 回到登记的前一版。卸载保留你改过的文件、其他技能，以及已经做出来的产品。上次安装中断时，先看 `status`，再按提示对同一目标执行 `recover --yes`。

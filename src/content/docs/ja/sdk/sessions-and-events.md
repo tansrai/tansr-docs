@@ -17,7 +17,7 @@ sources:
   - tansr-cli:doc/11-用户手册.md
   - tansr-cli:packages/sdk/CHANGELOG.md
   - tansr-cli:doc/release/REL-FULL-20261010-核心发行准备.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 SDK の役割分担を一言でいえば、**エージェントループは SDK が担い、インタラクションの体験はあなたが担う**ということです。あなたは UI（または UI なし）、業務関数、権限確認のやり取りを用意し、SDK はモデルへの接続、ツールの実行、イベントストリーム、状態の投影を提供します。このページでは、その幹であるイベントストリームを扱います。
@@ -158,7 +158,52 @@ UI を作るとき、`msg.text.delta` から自分で文字列を連結しない
 - **`SpeakInput.voiceRef?`**：トークン方式で直接呼ぶ `session.platform.speak()` で、アプリ専用のプライベートボイスリソースを指定できます。システムの `voice` とは排他です。
 - **`AppQuotaSchema` / `AppQuota`、リアルタイム接続とドキュメント一時アップロードの契約型**：型と zod の形のエクスポートに過ぎず、プロセス内セッションはそれらを消費しません。
 
-会話が長くなったとき、目標が変わったとき、仕事をサブエージェントへ渡すときは、[長いセッション、ハンドオフ、サブエージェント](/ja/sdk/handoff-and-subagents/)を参照してください。今インストールできる `@tansr/sdk` 0.20.1 と CLI 0.11.0 には、そのページの呼び出しはまだありません。
+会話が長くなったとき、目標が変わったとき、仕事をサブエージェントへ渡すときは、[長いセッション、ハンドオフ、サブエージェント](/ja/sdk/handoff-and-subagents/)を参照してください。
+
+## ターン単位の短期トークン認可、二重チャネル分離と永続化 `pendingReplay`（0.24.0 / 0.25.0 以降）
+
+ターンごとに自前バックエンドでユーザーの権限・残高・利用枠を確認し、停止や上限到達時に**途中出力を履歴へ残さず、解除後にターン全体を再送**したい場合、`@tansr/sdk` **0.24.0**（中核ループ）および **0.25.0**（二重チャネル分離と永続復旧）から次の機能を利用できます（`authorizeTurn` を省略した既存コードの挙動は変わりません）：
+
+1. **制御面と実行面の二重チャネル分離（`requireTurnGrant` との厳密な対）**：
+   - バックエンドは引き続きセッション初期化用の案内トークン（`scope: 'session'`）を発行して `createSession({ token, authorizeTurn })` へ渡します。コンソールまたは管理 API で `tokenPolicy.requireTurnGrant: true` を有効化すると、課金対象の実行エンドポイントはターン専用トークン（`scope: 'turn'`）を必須とします。
+   - `authorizeTurn` を渡すと、SDK はパスに応じてトークンを自動で振り分けます。非課金の制御面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）は常にセッション案内トークンを優先し、課金実行エンドポイント（`/t1/exchange`、`/t1/websearch`、`/t1/imagegen` など）は現在のターン用短期トークンを使用します。ターン内の複数ツール呼び出しは同一トークンを再利用し、ターン終了時に破棄され、次ターンで再取得します。
+   - バックエンドが 403/429 で拒否した場合、SDK は `TurnAuthorizationDeniedError`（`.controlState` 付き）として返し、モデル呼び出しも履歴更新も行いません。
+
+2. **制御された中断、履歴ロールバックと `pendingReplay` の永続復旧**：
+   - 実行中に `authorization_revoked` または `usage_limit_reached` で中断されると、カーネルは `msg.retracted` を送出して途中出力の確定を防ぎ、履歴をターン開始前へ巻き戻して `session.pendingReplay` を記録します（`SessionView.state.pendingReplay` にも反映）。
+   - **0.25.0** 以降は `SessionRecordMeta.pendingReplay` と `SessionStore.recordPendingReplay(sessionId, pending | null)` により、組み込み `createFileSessionStore` へ自動永続化されます。アプリ再起動後に `createSession({ resume })` で再開しても `session.pendingReplay` と `SessionView` が復元されます。
+
+3. **ターン全体の再送と明示的な破棄**：
+   - 権限回復やチャージ後に `await session.replayPendingTurn({ acknowledgeSideEffects? })` を呼ぶと、`authorizeTurn` へ `replayOfTurnId` を渡してターン全体を再送します。中断前に副作用のあるツールが実行されていた場合は `{ acknowledgeSideEffects: true }` の明示確認がない限り拒否します。
+   - 破棄するには `await session.discardPendingReplay()` を呼びます。**0.25.0** 以降は永続ストアと接続中のすべての `SessionView` を即座にクリアします（`clearSessionViewPendingReplay` / `view.clearPendingReplay()` も公開）。
+
+```ts
+import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
+
+const session = await createSession({
+  baseUrl,
+  store,
+  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
+  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+    const res = await fetch(`${yourBackend}/api/turns/authorize`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      signal,
+    });
+    const body = await res.json();
+    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
+    return { token: body.token, expiresAt: body.expiresAt };
+  },
+});
+
+const view = createSessionView(session);
+if (session.pendingReplay) {
+  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
+  // Or discard: await session.discardPendingReplay();
+}
+```
 
 ## 関連
 

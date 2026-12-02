@@ -15,7 +15,7 @@ sources:
   - tansr-cli:packages/server/CHANGELOG.md
   - tansr-cli:packages/api-client/CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-11-06'
+lastVerified: '2026-12-02'
 ---
 
 SDK 永不 `process.exit`。错误只从三个口子出来：装配期 / 选项期以 `TansrSdkError` 抛出；运行期的模型与工具错误恒经事件流表达（`turn.error` / `tool.failed` / `turn.aborted`）；平台网关的错误码则藏在这两者的载荷里。先判清是哪一类，再决定重不重试。
@@ -101,6 +101,14 @@ try {
 | [`validation_failed`](/errors/codes#validation_failed) / [`bad_request`](/errors/codes#bad_request) | 400 | 载荷形状非法；读消息改请求 |
 | [`session_archived`](/errors/codes#session_archived) | 410 | 平台会话已归档（30 天不活跃租约到期后）；这条会话不再能续，`resume` 会失败，请新建会话 |
 | [`context_window_exceeded`](/errors/codes#context_window_exceeded) | 400 | 请求超出模型上下文窗口；先 `compact()` 或换更大窗口的模型 |
+| [`turn_not_authorized`](/errors/codes#turn_not_authorized) | 403 | 单轮短票缺失、已过期、与会话 / 回合不匹配，或应用已开启 `requireTurnGrant: true` 但请求仅携会话引导票。**零自动重试**：携带 `detail.reason`（如 `turn_grant_required`、`turn_revoked`、`user_not_authorized`）与 `detail.replayRequired: true`；对对话轮由内核撤回并落入 `pendingReplay`，须在解除受控后显式调用 `replayPendingTurn()` |
+| [`usage_limit_reached`](/errors/codes#usage_limit_reached) | 429 | 终端用户或单轮短票绑定的输入 / 输出用量上限触顶。**零自动重试**：携带 `detail.scope`、`detail.reason`、`detail.replayRequired: true` 等受控字段；内核发出 `msg.retracted` 与 `turn.aborted { reason: 'usage_limit_reached' }` 并生成 `pendingReplay`，不可静默重试 |
+
+### 按轮授权拒发与不可重铸 401（SDK 0.24.0 / Serve 0.18.0 起）
+
+- **`TurnAuthorizationDeniedError`**：`authorizeTurn` 回调返回或抛出拒发时（如开发者后端返回 403/429），SDK 归一化为 `TurnAuthorizationDeniedError`，挂载 `.controlState`（余额、用量、限额、解封动作等）。此错在起轮前发生，零模型调用、不污染历史。
+- **不可静默重铸的 401**：`@tansr/sdk` 导出 `APP_TOKEN_NON_RETRYABLE_REASONS = ['turn_revoked', 'user_not_authorized']`。当平台 401 响应体携带这两种原因时，SDK 与 `@tansr/serve` 只逐出本地令牌缓存、**绝不自动重铸新令牌**，直接以 `authorization_revoked` 终止本轮并进入 `pendingReplay`；传统的会话级过期（`'expired'`）或普通会话吊销（`'revoked'`）仍保持既有的单次重铸兼容。
+- **受控终止原因**：`turn.aborted.reason` 新增 `'authorization_revoked'`（CLI headless 退出码 `2`）与 `'usage_limit_reached'`（CLI headless 退出码 `3`），且 CLI 0.16.0 起在 TUI / headless 中具备完整四语文案呈现。
 
 ### 非聊天任务里的 `errorCode`
 

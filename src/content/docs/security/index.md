@@ -22,7 +22,7 @@ sources:
   - tansr-cli:doc/96-Android开发指导书.md
   - tansr-cli:CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 这一页只写**你能做的事**：知道流量去哪、把凭据放对地方、知道数据留在哪、会轮换。tansr 内部的防线（权限引擎、保护路径、硬安全红线、审计链）在各形态的指南里已经展开，这里只在与你的操作相关时引用。版本基线：`tansr` 命令行 0.10.3、`@tansr/sdk` 0.19.0、`@tansr/serve` 0.15.1（均 2026-10-10 发布）。
@@ -130,13 +130,21 @@ Android / iOS / 鸿蒙 SDK 不缓存凭据；视图状态在内存；是否把 s
 | PAT | 控制台新建一枚，本机 `tansr init --fresh` 重新登录，再在控制台删除旧 PAT | PAT 恒不被 `tansr logout` 吊销——其他设备可能还在用同一枚 |
 | 本机派生应用键 | 重跑 `tansr init` 即轮换顺延（临期时会话内会有「密钥即将过期」提示）；`tansr logout` 清本地并尽力远程停用；丢失设备可到控制台手动停用该装置键 | 每台装置各持各键（按主机名 + 装置 id 命名），互不顶替 |
 | 应用密钥 appkey | 控制台轮换（对应 `POST /v1/apps/:id/rotate`）；更新服务端环境变量后重启进程 | 兜底全断：旧 appkey 立即失效 |
-| 某个终端用户的令牌 | 控制台或管理 API 按终端用户定向吊销（`POST /v1/apps/:id/app-user-revocations`），该用户存量令牌即时全拒；停掉他在你系统里的登录态即自然断供（令牌 TTL 60–86400 s，不存在续期） | 只影响该用户 |
+| 某个终端用户的令牌 | 控制台或管理 API 按终端用户定向吊销（`POST /v1/apps/:id/app-user-revocations`）或实时调整授权与用量控制（`POST /v1/apps/:id/end-users/:endUserId/control`），该用户存量令牌即时全拒；停掉他在你系统里的登录态即自然断供（会话引导票 TTL 60–86400 s；单轮短票按回合即时生效，不存在续期） | 只影响该用户 |
 | 整个应用 | 控制台停用应用 | 末端全拒 |
 | 会话服务 `/v1` Bearer | 换 `TANSR_SERVE_TOKEN` / `--token` 后重启 | `/v1` 面调用方需同步 |
 | webhook `secret` | 接收端先同时接受新旧两值，再换会话服务侧，再撤旧值 | 期间投递零丢失 |
 | 你自己的登录 token（移动端） | 归你的登录体系；SDK 在 401 时经 `authProvider` 重取至多 2 次，仍 401 进入终态等你显式重连 | 令牌刷了再 401 就是吊销或配置错，不是抖动 |
 
-令牌失效在平台侧只有一个码会触发：`unauthorized`（401）。会话服务收到它会在同一请求内逐出缓存令牌、重铸、重发一次；端侧 SDK 看到它就走上面的 2 次收敛。其他码（403、429、5xx）都不表示令牌坏了，不要因此重铸。
+令牌失效在平台侧只有一个码会触发：`unauthorized`（401）。需要区分两类原因：普通会话级过期或吊销时，会话服务会在同一请求内逐出缓存令牌、重铸并重发一次；**若响应携 `turn_revoked` 或 `user_not_authorized`（按轮吊销或实时停权），SDK 与 `@tansr/serve` 只逐出本地缓存、绝不静默重铸**，直接以 `authorization_revoked` 终止当前轮。其他码（403、429、5xx）都不表示令牌坏了，不要因此重铸。
+
+### 按轮短票（`requireTurnGrant`）与非对话端点边界
+
+当应用在控制台或管理接口启用 `tokenPolicy.requireTurnGrant: true`，或对终端用户配置实时停权 / 用量控制（`POST /v1/apps/:id/end-users/:endUserId/control`）时：
+
+- **双通道边界**：引导与只读控制面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）允许继续使用会话引导票（`scope: 'session'`），不会误消耗单轮短票。
+- **计费执行端点统一强制校验**：不仅聊天主通道 `POST /t1/exchange` 强制校验单轮短票与终端用户授权 / 用量上限，以下全部非对话计费与资源创建端点同样同步受控：`POST /t1/websearch`、`POST /t1/imagegen`、`POST /t1/transcribe`、`POST /t1/speak`、`POST /t1/operations/*`、`POST /t1/realtime/sessions`、`POST /t1/documents`、`POST /t1/voices` 与 `POST /t1/music/sources`。开启 `requireTurnGrant: true` 时若仅携带会话引导票访问上述端点，网关直接返回 `403 turn_not_authorized`（`detail.reason: 'turn_grant_required'`），确保不存在未授信旁路。
+- **非对话任务与多轮对话的差异**：多轮对话（`/t1/exchange`）受控截止后由内核自动签发 `msg.retracted` 并生成可持久化的 `pendingReplay`；独立的非对话直连端点受控拒绝时直接返回 `403 turn_not_authorized` 或 `429 usage_limit_reached`（不产生对话历史也不进入 `pendingReplay`），调用方在恢复授权或额度后显式重发起即可。
 
 ## 快速自检清单
 

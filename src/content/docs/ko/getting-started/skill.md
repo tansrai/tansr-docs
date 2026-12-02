@@ -1,6 +1,6 @@
 ---
 title: 코딩 도우미로 제품 만들기
-description: 공개된 @tansr/skill 0.1.6을 Codex, Cursor 같은 코딩 도우미에 설치하고 제품을 한 번 설명하면, 도우미가 화면, 업무 도구, Tansr 연결을 만듭니다. 설치는 계정을 만들지 않고, 모델을 호출하지 않으며, 앱을 배포하지 않습니다.
+description: 공개된 @tansr/skill 0.2.1을 Codex, Cursor 같은 코딩 도우미에 설치하고 제품을 한 번 설명하면, 도우미가 화면, 업무 도구, Tansr 연결을 만듭니다. 설치는 계정을 만들지 않고, 모델을 호출하지 않으며, 앱을 배포하지 않습니다.
 zone: docs
 category: getting-started
 related:
@@ -8,21 +8,21 @@ related:
   - getting-started/serve
   - unified-api/clients
   - security
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 Tansr Skill은 코딩 도우미에 넣는 개발 안내입니다. 앱 런타임의 스킬이 아니고 `@tansr/sdk`도 아닙니다. 만들 제품을 적으면 도우미가 그 안내에 따라 실행되는 화면, 업무 데이터, Tansr 연결을 만듭니다. 설치만으로 플랫폼 계정이 생기지 않고, 모델을 부르지 않으며, 앱을 배포하지 않습니다.
 
-npm의 공개 패키지는 `@tansr/skill` **0.1.6**입니다(2026-10-09부터 `latest`와 `next`가 모두 이것을 가리킵니다). 패키지 안에 .NET, Go, Rust, Python, C++ 참고가 있습니다. 공개 패키지 버전은 이 사이트의 [언어별 클라이언트](/ko/unified-api/clients/)를 따르세요. `0.1.5`는 파일을 쓰기 전에 `INVALID_RELEASE`로 끝나고 폐기 표시가 있으니 설치하지 마세요. `0.1.4`는 `latest`로 배포되지 않았습니다.
+npm의 공개 패키지는 `@tansr/skill` **0.2.1**입니다(2026-12-02부터 `latest`와 `next`가 모두 이것을 가리키며 `@tansr/sdk@0.25.0`, `@tansr/serve@0.19.0`, `@tansr/cli@0.16.0`, `@tansr/api-client@0.7.0`, `@tansr/protocol@0.5.0`과 동기화되어 턴별 단기 토큰 인가 `authorizeTurn`, 이중 채널 분리 `requireTurnGrant`, 영속 `pendingReplay` 스타터를 포함합니다). 패키지 안에 .NET, Go, Rust, Python, C++ 참고가 있습니다. 공개 패키지 버전은 이 사이트의 [언어별 클라이언트](/ko/unified-api/clients/)를 따르세요. `0.1.5`는 파일을 쓰기 전에 `INVALID_RELEASE`로 끝나고 폐기 표시가 있으니 설치하지 마세요. `0.1.4`는 `latest`로 배포되지 않았습니다.
 
 ## 설치
 
 Node.js 22.19 이상과 npm이 필요합니다. 제품을 만들 디렉터리에서 실행합니다. 예는 Codex의 프로젝트 범위입니다. 도우미를 바꿀 때는 `--host`만 바꾸고, 모든 프로젝트에서 쓰려면 `project`를 `user`로 바꿉니다.
 
 ```sh
-npx --yes @tansr/skill@0.1.6 hosts
-npx --yes @tansr/skill@0.1.6 preview --host codex --scope project
-npx --yes @tansr/skill@0.1.6 install --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 hosts
+npx --yes @tansr/skill@0.2.1 preview --host codex --scope project
+npx --yes @tansr/skill@0.2.1 install --host codex --scope project --yes
 ```
 
 먼저 `preview`가 쓸 경로를 확인합니다. 충돌이 있으면 기존 내용을 남깁니다. 고른 한곳만 설치합니다.
@@ -65,10 +65,10 @@ Kimi 프로젝트 설치는 Git 루트에서 실행합니다. 설정 루트, 환
 `--host`와 `--scope`는 설치할 때와 같은 쌍으로 둡니다.
 
 ```sh
-npx --yes @tansr/skill@0.1.6 status --host codex --scope project
-npx --yes @tansr/skill@0.1.6 update --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 rollback --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 uninstall --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 status --host codex --scope project
+npx --yes @tansr/skill@0.2.1 update --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 rollback --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 uninstall --host codex --scope project --yes
 ```
 
 `status`는 파일만 봅니다. 도우미가 불러왔다는 증거가 아닙니다. `rollback`은 기록된 이전 버전으로 돌아갑니다. 제거해도 직접 고친 파일, 다른 스킬, 이미 만든 제품은 남습니다. 설치가 중간에 끊기면 먼저 `status`를 보고, 같은 대상에 `recover --yes`를 실행합니다.

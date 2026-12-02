@@ -15,7 +15,7 @@ sources:
   - tansr-cli:packages/server/CHANGELOG.md
   - tansr-cli:packages/api-client/CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-11-06'
+lastVerified: '2026-12-02'
 ---
 
 The SDK never calls `process.exit`. Errors come out of exactly three openings: at assembly / option time they are thrown as `TansrSdkError`; runtime model and tool errors are always expressed through the event stream (`turn.error` / `tool.failed` / `turn.aborted`); platform gateway error codes hide inside the payloads of those two. Decide which kind it is first, then decide whether to retry.
@@ -101,6 +101,14 @@ On the token tier, platform error codes appear in the first segment of the `turn
 | [`validation_failed`](/errors/codes#validation_failed) / [`bad_request`](/errors/codes#bad_request) | 400 | The payload shape is illegal; read the message and fix the request |
 | [`session_archived`](/errors/codes#session_archived) | 410 | The platform session has been archived (after the 30-day inactivity lease expired); this session can no longer be renewed, `resume` will fail, create a new session |
 | [`context_window_exceeded`](/errors/codes#context_window_exceeded) | 400 | The request exceeds the model's context window; `compact()` first or switch to a model with a larger window |
+| [`turn_not_authorized`](/errors/codes#turn_not_authorized) | 403 | The per-turn short-lived token is missing, expired, bound to another session/turn, or the app enabled `requireTurnGrant: true` while the request carried only a session token. **Zero automatic retries**: carries `detail.reason` (such as `turn_grant_required`, `turn_revoked`, `user_not_authorized`) and `detail.replayRequired: true`; for chat turns the kernel retracts output into `pendingReplay` for explicit replay via `replayPendingTurn()` |
+| [`usage_limit_reached`](/errors/codes#usage_limit_reached) | 429 | The end-user or per-turn usage limit (input or output) has been reached. **Zero automatic retries**: carries `detail.scope`, `detail.reason`, and `detail.replayRequired: true`; the kernel emits `msg.retracted` and `turn.aborted { reason: 'usage_limit_reached' }` and records `pendingReplay` |
+
+### Per-turn authorization denial and non-re-mintable 401s (since SDK 0.24.0 / Serve 0.18.0)
+
+- **`TurnAuthorizationDeniedError`**: When `authorizeTurn` denies a turn (for example after a 403/429 from your backend), the SDK surfaces `TurnAuthorizationDeniedError` with `.controlState` (usage, limit, balance, recovery guidance). Zero model calls occur and history stays clean.
+- **Non-re-mintable 401 reasons**: `@tansr/sdk` exports `APP_TOKEN_NON_RETRYABLE_REASONS = ['turn_revoked', 'user_not_authorized']`. When a platform 401 carries either reason, both the SDK and `@tansr/serve` evict the cached token and **never silently re-mint**, ending the turn with `authorization_revoked` into `pendingReplay`. Legacy session-level `'expired'` and `'revoked'` retain their single re-mint behaviour.
+- **Controlled terminal reasons**: `turn.aborted.reason` includes `'authorization_revoked'` (CLI headless exit code `2`) and `'usage_limit_reached'` (CLI headless exit code `3`), with four-locale TUI and headless labels since CLI 0.16.0.
 
 ### `errorCode` in non-chat tasks
 

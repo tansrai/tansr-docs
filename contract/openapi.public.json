@@ -3593,9 +3593,250 @@
         }
       }
     },
+    "/v1/apps/{id}/end-users": {
+      "get": {
+        "summary": "控制台读取应用下已登记的终端用户实时许可与输入/输出用量控制列表（按更新时间倒序，支持关键字检索）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "应用 public id"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按 endUserId 子串筛选"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "返回条数上限（默认 50，最大 200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "终端用户许可与用量控制列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppEndUserControlsListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed（设备绑定 CLI 键或非法 limit）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/end-users/{endUserId}/control": {
+      "get": {
+        "summary": "控制台查询应用下指定终端用户的实时许可状态、输入/输出上限及实时已用/剩余额度",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "应用 public id"
+          },
+          {
+            "name": "endUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "终端用户标识"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "终端用户许可与用量控制状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppEndUserControlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "控制台设置或更新应用下指定终端用户的实时许可、显式输入/输出用量上限，并支持重置周期累计",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "应用 public id"
+          },
+          {
+            "name": "endUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "终端用户标识"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppEndUserControlPutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的终端用户许可与用量控制状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppEndUserControlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/app-tokens": {
       "post": {
-        "summary": "app_user 短期令牌签发:开发者服务端以 App 键双头换发终端令牌(x-tansr-app-token 载体);鉴权复用 authenticateApp 全链(scope / status / 过期 / IP 白名单 / 签名 / license);endUserId 可打印 ASCII 1–128,ttlSeconds 60–86400 缺省 3600;令牌仅一次性回体、恒不入日志;令牌铸造径只读判限(并发 ≥ 硬帽 429 plan_concurrency_exceeded 不占位;test 档月度不同终端用户 SET > 100 → 429 plan_end_users_exceeded,shadow 下只计量)",
+        "summary": "app_user 短期令牌签发:开发者服务端以 App 键双头换发终端令牌(x-tansr-app-token 载体);支持 grantScope=\"session\"(开启 requireTurnGrant 时仅用于 /t1/config 与 /t1/heartbeat 等非消费引导端点)与 grantScope=\"turn\"(按轮执行消费短票);鉴权复用 authenticateApp 全链;endUserId 可打印 ASCII 1–128,ttlSeconds 60–86400 缺省 3600(turn 票缺省 300);令牌仅一次性回体、恒不入日志",
         "tags": [
           "apps"
         ],
@@ -3660,7 +3901,7 @@
             }
           },
           "400": {
-            "description": "bad_request(endUserId / ttlSeconds 形制)",
+            "description": "bad_request(endUserId / ttlSeconds / usageControl 形制)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3680,7 +3921,7 @@
             }
           },
           "403": {
-            "description": "app_disabled / app_ip_denied / license_required / turn_not_authorized(终端用户已被停权或应用要求按轮授权)",
+            "description": "app_disabled / app_ip_denied / license_required / turn_not_authorized(终端用户已被停权)",
             "content": {
               "application/json": {
                 "schema": {
@@ -40160,6 +40401,222 @@
           "updatedAt": {
             "minLength": 1,
             "type": "string"
+          }
+        }
+      },
+      "AppEndUserControlsListResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "endUserId",
+                "authorized",
+                "authEpoch",
+                "usageEpoch",
+                "periodKey",
+                "usageControl",
+                "consumed",
+                "remaining",
+                "controlled",
+                "updatedAt"
+              ],
+              "properties": {
+                "endUserId": {
+                  "pattern": "^[\\x21-\\x7E]{1,128}$",
+                  "type": "string"
+                },
+                "authorized": {
+                  "type": "boolean"
+                },
+                "authEpoch": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "usageEpoch": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "periodKey": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "usageControl": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "mode"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "unlimited",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "mode",
+                        "input",
+                        "output"
+                      ],
+                      "properties": {
+                        "mode": {
+                          "const": "limited",
+                          "type": "string"
+                        },
+                        "input": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "mode"
+                              ],
+                              "properties": {
+                                "mode": {
+                                  "const": "unlimited",
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "mode",
+                                "limit"
+                              ],
+                              "properties": {
+                                "mode": {
+                                  "const": "limited",
+                                  "type": "string"
+                                },
+                                "limit": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "output": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "mode"
+                              ],
+                              "properties": {
+                                "mode": {
+                                  "const": "unlimited",
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "mode",
+                                "limit"
+                              ],
+                              "properties": {
+                                "mode": {
+                                  "const": "limited",
+                                  "type": "string"
+                                },
+                                "limit": {
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "consumed": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "inTokens",
+                    "outTokens"
+                  ],
+                  "properties": {
+                    "inTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  }
+                },
+                "remaining": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "inTokens",
+                    "outTokens"
+                  ],
+                  "properties": {
+                    "inTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "outTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "controlled": {
+                  "type": "boolean"
+                },
+                "updatedAt": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },

@@ -18,7 +18,7 @@ sources:
   - tansr-cli:doc/rfc/RFC-UAPI-1-统一信封与canonical单模块.md
   - tansr-cli:doc/90-SDK技术手册.md
   - tansr-cli:packages/server/CHANGELOG.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 `/api` の下には 4 本のイベントストリームがあり、それぞれのフレームのペイロードは所属ドメインのサブ契約が定義します。統一イベントエンベロープはそのペイロードを変えません。あなたが**明示的に要求した**ときに、すべてのフレームに同じ形の外殻をかぶせ、異なるドメインのストリームを同じコードで「これはどのドメインか、カーソルはどこまで進んだか、終端状態はあるか」と判断できるようにします。
@@ -94,8 +94,8 @@ lastVerified: '2026-10-13'
 | ストリーム | イベント | `terminalStatus` |
 |---|---|---|
 | セッション | `turn.completed`、`session.ended` | `completed` |
-| セッション | `turn.aborted`。`turn.error` で `recoverable === false` | `aborted` |
-| セッション | `server.*` 制御フレーム、`msg.*`、`tool.*`、未知の種別 | `null` |
+| セッション | `turn.aborted`（制御中断の `authorization_revoked` / `usage_limit_reached` を含む）。`turn.error` で `recoverable === false` | `aborted` |
+| セッション | `server.*` 制御フレーム、`msg.*`（撤回フレーム `msg.retracted` を含む）、`tool.*`、未知の種別 | `null` |
 | アーカイブ | `material.status`：`received` は `accepted`（受理を表すだけ）、`core-consumed` は `completed`、`rejected` は `aborted`、`pending` / `verified` は `null` | 左のとおり |
 | アーカイブ | `binding.status`：`closed` は `completed`、`active` / `backpressured` / `closing` は `null` | 左のとおり |
 | アーカイブ | `archive.status`、`archive.records-available`、`material.request` | `null` |

@@ -1,5 +1,16 @@
 {
   "cli": {
+    "0.16.0": {
+      "date": "2026-12-02",
+      "added": [
+        "受控终止原因四语文案呈现：中 / 英 / 日 / 韩四语新增 `authorization_revoked`（授权已撤回）与 `usage_limit_reached`（已达用量上限）终态文案，TUI 对话流与 headless 文本摘要均自动按当前语言展示，不再回落原始英文机器词。对你意味着：终端用户与自动化日志能以本地语言直接识别受控中止原因。迁移：无。"
+      ],
+      "changed": [
+        "内嵌 `@tansr/sdk` 升级至 `0.25.0`、`@tansr/serve` 升级至 `0.19.0`（见对应发布说明）：内置 `tansr serve` 同步支持 `platform.authorizeTurn` 按轮短票授权、控制面与执行面双通道令牌分离以及 `pendingReplay` 持久化跨热槽恢复；SDK 侧 `discardPendingReplay()` 同步清零 `SessionView.state.pendingReplay` 并随会话存储持久化。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/cli` 0.16.0）已于 2026-12-02 与 `@tansr/sdk` 0.25.0、`@tansr/serve` 0.19.0 同批发布（配套 `@tansr/protocol` 0.5.0、`@tansr/api-client` 0.7.0 与 `@tansr/skill` 0.2.1）。单文件可执行版（Linux x64 / arm64）已同步上架官方分发点（`https://bash.tansr.com`，ed25519 签名），内置 `tansr update` 可直接升级至 0.16.0；Windows 与 macOS 仍以 npm 为官方安装渠道。"
+    },
     "0.15.0": {
       "date": "2026-12-02",
       "added": [
@@ -287,6 +298,16 @@
     }
   },
   "sdk": {
+    "0.25.0": {
+      "date": "2026-12-02",
+      "added": [
+        "控制面与执行面双通道令牌分离：开启 `authorizeTurn` 时，`createSession` 自动按请求路径分流——`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*` 等非消费控制面请求始终优先使用会话引导票（仅当静态引导票因重授权代次升级返回 401 时对只读 GET 补发单轮短票）；`/t1/exchange`、`/t1/websearch`、`/t1/imagegen` 等消费执行端点始终携带当前轮短票。对你意味着：应用开启 `requireTurnGrant: true` 后，控制面引导绝不误消耗单轮短票，消费端点也绝不回退会话票。迁移：无。",
+        "`pendingReplay` 持久化恢复与视图同步清零：新增公开导出 `clearSessionViewPendingReplay` 与 `SessionView.clearPendingReplay()`，`SessionRecordMeta` 新增可选 `pendingReplay`，`SessionStore` 新增可选 `recordPendingReplay(sessionId, pending | null)`（内置 `createFileSessionStore` 原生落盘）。受控截断后待重放状态自动落盘，`createSession({ resume })` 自动恢复 `session.pendingReplay` 与 `createSessionView(session)` 首帧投影；调用 `discardPendingReplay()` 时同步清空所有已挂载视图并持久清除。对你意味着：进程重启或页面重建不再丢失待重放轮状态，放弃操作后界面状态立刻同步归零。迁移：自定义 `SessionStore` 可按需实现可选 `recordPendingReplay`，缺席时保持内存态零破坏。"
+      ],
+      "changed": [],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/sdk` 0.25.0）已于 2026-12-02 与 `@tansr/serve` 0.19.0、`@tansr/cli` 0.16.0 同批发布（配套 `@tansr/protocol` 0.5.0、`@tansr/api-client` 0.7.0 与 `@tansr/skill` 0.2.1）。"
+    },
     "0.24.0": {
       "date": "2026-12-02",
       "added": [
@@ -556,6 +577,16 @@
     }
   },
   "serve": {
+    "0.19.0": {
+      "date": "2026-12-02",
+      "added": [
+        "平台内置形原生 `authorizeTurn` 钩子与双通道令牌分离：`PlatformAgentSessionOptions`、`PlatformServeSessionFactoryOptions` 与 `ServeSessionExtras` 新增可选 `authorizeTurn(ctx)` 钩子（上下文携 `endUserId`、`sessionId`、`platformSessionId`、`turn`、`turnId`、`replayOfTurnId`、`prompts`、`signal`），并公开导出 `ServeAuthorizeTurnHook`、`ServeTurnAuthorizationContext`、`ServeTurnAuthorizationResult` 与 `TurnAuthorizationDeniedError`。装配层按路径分离控制面（`/t1/config`、`/t1/heartbeat` 等始终走会话引导票）与执行面（`/t1/exchange` 及平台工具走当前轮短票，轮末即刻清除且 401/403 零静默重铸）；钩子拒权时零模型出网、历史零污染并进入 `pendingReplay`，重放时自动传递 `replayOfTurnId`。对你意味着：自托管 `@tansr/serve` 可原生配对应用的 `requireTurnGrant: true` 策略。迁移：未传 `authorizeTurn` 的既有部署零行为变化。",
+        "`pendingReplay` 持久化与跨热槽恢复：`AgentStoredSessionMeta` 新增可选 `pendingReplay?: AgentStoredPendingReplay`，`ServeAgentSessionStore` 新增可选 `recordPendingReplay(endUserId, sessionId, pending | null, owner?)`（内置 `createSessionLogServeStore` 与 `createTransactionalServeAgentSessionStore` 均原生实现）。热槽逐出、多实例切换或服务重启后经 `resume` 恢复的会话自动水合 `pendingReplay`，`GET /v2/sessions/:id` 与 `/api` 同义端点准确暴露并可继续执行 `replay-pending-turn` 或 `DELETE pending-replay`。对你意味着：受控截止状态跨热槽与重启不再丢失。迁移：自定义 `ServeAgentSessionStore` 可按需实现可选 `recordPendingReplay`，缺席时退回内存持有。"
+      ],
+      "changed": [],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/serve` 0.19.0）已于 2026-12-02 与 `@tansr/sdk` 0.25.0、`@tansr/cli` 0.16.0 同批发布（配套 `@tansr/protocol` 0.5.0、`@tansr/api-client` 0.7.0 与 `@tansr/skill` 0.2.1）。"
+    },
     "0.18.0": {
       "date": "2026-12-02",
       "added": [

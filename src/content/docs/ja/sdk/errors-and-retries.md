@@ -15,7 +15,7 @@ sources:
   - tansr-cli:packages/server/CHANGELOG.md
   - tansr-cli:packages/api-client/CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-11-06'
+lastVerified: '2026-12-02'
 ---
 
 SDK は決して `process.exit` しません。エラーは 3 つの出口からしか出てきません。アセンブリ時 / オプション時には `TansrSdkError` として throw され、実行時のモデルとツールのエラーは常にイベントストリームで表現され（`turn.error` / `tool.failed` / `turn.aborted`）、プラットフォームゲートウェイのエラーコードはこの 2 つのペイロードの中に含まれます。まずどの種類かを見極めてから、再試行するかどうかを決めてください。
@@ -101,6 +101,14 @@ try {
 | [`validation_failed`](/errors/codes#validation_failed) / [`bad_request`](/errors/codes#bad_request) | 400 | ペイロードの形が不正。メッセージを読んでリクエストを直す |
 | [`session_archived`](/errors/codes#session_archived) | 410 | プラットフォームのセッションがアーカイブ済み（30 日の非アクティブリースの満了後）。このセッションはもう続けられず、`resume` は失敗するので、新しいセッションを作る |
 | [`context_window_exceeded`](/errors/codes#context_window_exceeded) | 400 | リクエストがモデルのコンテキストウィンドウを超えた。まず `compact()` するか、より大きなウィンドウのモデルに切り替える |
+| [`turn_not_authorized`](/errors/codes#turn_not_authorized) | 403 | ターン単位の短期トークンが不足・期限切れ・別セッション/ターン向け、または `requireTurnGrant: true` 有効下でセッショントークンのみ送信された。**自動再試行なし**：`detail.reason`（`turn_grant_required` / `turn_revoked` / `user_not_authorized` など）と `detail.replayRequired: true` を含み、解除後に `replayPendingTurn()` で明示再送する |
+| [`usage_limit_reached`](/errors/codes#usage_limit_reached) | 429 | エンドユーザーまたはターン単位の入力/出力上限に到達。**自動再試行なし**：`detail.scope`、`detail.reason`、`detail.replayRequired: true` を含み、カーネルが `msg.retracted` と `turn.aborted { reason: 'usage_limit_reached' }` を送出して `pendingReplay` を記録する |
+
+### ターン認可拒否と再発行不可の 401（SDK 0.24.0 / Serve 0.18.0 以降）
+
+- **`TurnAuthorizationDeniedError`**：`authorizeTurn` コールバックが拒否した場合（バックエンドの 403/429 など）、SDK は `.controlState` 付きで正規化し、モデル呼び出しも履歴更新も行いません。
+- **再発行不可の 401**：`@tansr/sdk` は `APP_TOKEN_NON_RETRYABLE_REASONS = ['turn_revoked', 'user_not_authorized']` を公開します。プラットフォームの 401 にこれらの理由が含まれる場合、SDK と `@tansr/serve` はキャッシュを破棄するだけで**自動再発行せず**、`authorization_revoked` でターンを終了して `pendingReplay` へ移行します。
+- **制御された終了理由**：`turn.aborted.reason` に `'authorization_revoked'`（CLI headless 終了コード `2`）と `'usage_limit_reached'`（同 `3`）が追加され、CLI 0.16.0 以降は 4 言語ラベルで表示されます。
 
 ### 非チャットタスクの `errorCode`
 

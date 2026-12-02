@@ -10,9 +10,16 @@
 迁移方式」并括注卡号(FX-X-nn)与波次(W1–W4);事实源 = 各波收编回执 `doc/report/十王修案-W{1,2,3,4}-收编回执-*.md` §一与泳道终报。
 0.2.0 之前的历史见 git(`git log -- packages/cli`)。
 
+## 0.16.0 — 2026-12-02
+
+已发布（源码 `9b70e230`，npm `@tansr/cli@0.16.0` dist-tag `latest` + OSS SEA `https://bash.tansr.com` `linux-x64` / `linux-arm64`；正式回执见 [`doc/release/cli-0.16.0.md`](doc/release/cli-0.16.0.md) 与 [`doc/release/REL-SEA-0.16.0-回执-2026-12-02.md`](doc/release/REL-SEA-0.16.0-回执-2026-12-02.md)；git tag `v0.16.0` 按 D24 本地留档不推）。因补齐受控终止原因四语文案呈现并内嵌 `@tansr/sdk@0.25.0` / `@tansr/serve@0.19.0`（D3/D4/D6 全闭环修复），按 0.x 规则推进 minor 至 0.16.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。
+
+- **受控终止原因四语文案与 TUI / headless 映射（D6）**：`packages/i18n` 四语（`zh-CN` / `en` / `ja` / `ko`）新增 `kernel.turn.reason.authorization_revoked` 与 `kernel.turn.reason.usage_limit_reached`，TUI `terminalReasonLabel` 与 headless `terminalReasonLabelKey` 同步映射，终态摘要不再回落原始英文机器词。**对你意味着**：TUI 对话流与 headless 文本摘要均以本地语言准确提示授权撤回与用量达限原因。**迁移**：无。
+- **内嵌 `@tansr/sdk@0.25.0` 与 `@tansr/serve@0.19.0`（D3 / D4 / D6）**：内置 `tansr serve` 原生支持 `platform.authorizeTurn` 按轮短票授权与控制面/执行面令牌通道分离，且 `pendingReplay` 支持跨会话存储恢复；SDK 侧 `discardPendingReplay()` 同步清空 `SessionView.state.pendingReplay` 并随 `SessionStore` 持久化。**对你意味着**：自托管与端侧应用在开启 `requireTurnGrant` 或进程重启/热槽回收后均可无损闭环重放。**迁移**：无。
+
 ## 0.15.0 — 2026-12-01
 
-候发准备（REL-20261201-1，最终发布状态以 [`doc/release/cli-0.15.0.md`](doc/release/cli-0.15.0.md) 为准）。因纳入 contract-v0.32 受控终止原因与退出码语义及内嵌 `@tansr/serve@0.18.0` / `@tansr/sdk@0.24.0`，按 0.x 规则推进 minor 至 0.15.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。
+已发布（源码 `18a5b014`，npm `@tansr/cli@0.15.0` dist-tag `latest` + OSS SEA `https://bash.tansr.com` `linux-x64` / `linux-arm64`；正式回执见 [`doc/release/cli-0.15.0.md`](doc/release/cli-0.15.0.md) 与 [`doc/release/REL-SEA-0.15.0-回执-2026-12-02.md`](doc/release/REL-SEA-0.15.0-回执-2026-12-02.md)；git tag `v0.15.0` 按 D24 本地留档不推）。因纳入 contract-v0.32 受控终止原因与退出码语义及内嵌 `@tansr/serve@0.18.0` / `@tansr/sdk@0.24.0`，按 0.x 规则推进 minor 至 0.15.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。
 
 - **受控终止原因退出码与内嵌 `@tansr/sdk@0.24.0` / `@tansr/serve@0.18.0`（TUC-03 / TUC-04，contract-v0.32）**：headless 退出码表补齐 `'authorization_revoked' → 2`（鉴权/许可拒止）与 `'usage_limit_reached' → 3`（用量达限）；内置 `tansr serve` 同步升级至 `@tansr/serve@0.18.0`（停权零重铸、`pendingReplay` 投影、`session.pending_replay.replay` / `session.pending_replay.discard` 与 `api-manifest` r27），内嵌内核支持受控截止整条 `msg.retracted` 回滚与已执行工具审计。**对你意味着**：自动化脚本可凭退出码精确区分授权取消（2）与用量达限（3），内置 `tansr serve` 同步具备按轮授权吊销与受控整条重放能力。**迁移**：无。
 

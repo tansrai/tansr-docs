@@ -22,7 +22,7 @@ sources:
   - tansr-cli:doc/96-Android开发指导书.md
   - tansr-cli:CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 이 페이지는 **당신이 할 수 있는 것**만 씁니다: 트래픽이 어디로 가는지 알기, 자격 증명을 올바른 곳에 두기, 데이터가 어디에 남는지 알기, 교체할 수 있게 되기. tansr 내부의 방어선(권한 엔진, 보호 경로, 하드 보안 레드라인, 감사 체인)은 각 형태의 가이드에서 이미 다루었으며, 여기서는 당신의 조작과 관련될 때만 참조합니다. 버전 기준: `tansr` CLI 0.10.3, `@tansr/sdk` 0.19.0, `@tansr/serve` 0.15.1(모두 2026-10-10 공개).
@@ -132,13 +132,21 @@ Android / iOS / HarmonyOS SDK는 자격 증명을 캐시하지 않습니다. 뷰
 | PAT | 콘솔에서 새로 하나 만들고, 이 컴퓨터에서 `tansr init --fresh`로 다시 로그인한 뒤, 콘솔에서 이전 PAT를 삭제 | PAT는 `tansr logout`으로 절대 폐기되지 않음. 다른 기기가 아직 같은 것을 사용 중일 수 있음 |
 | 이 컴퓨터의 파생 앱 키 | `tansr init`을 다시 실행하면 교체되어 기간이 연장됨(만료가 가까우면 세션 안에 "키가 곧 만료됩니다" 안내가 표시됨). `tansr logout`은 로컬을 지우고 원격 비활성화를 최대한 시도. 기기를 잃었으면 콘솔에서 해당 디바이스 키를 수동으로 비활성화할 수 있음 | 각 기기가 각자의 키를 보유(호스트 이름 + 디바이스 id로 명명)하며 서로 대체하지 않음 |
 | 앱 키 appkey | 콘솔에서 교체(대응하는 `POST /v1/apps/:id/rotate`). 서버 환경 변수를 업데이트한 뒤 프로세스 재시작 | 최후의 전면 차단: 이전 appkey는 즉시 무효화 |
-| 어느 최종 사용자의 토큰 | 콘솔 또는 관리 API에서 최종 사용자 단위로 폐기(`POST /v1/apps/:id/app-user-revocations`). 그 사용자의 기존 토큰은 즉시 모두 거부됨. 당신 시스템에서 그의 로그인 상태를 끊으면 자연히 공급이 중단됨(토큰 TTL 60–86400초, 갱신은 없음) | 그 사용자에게만 영향 |
+| 어느 최종 사용자의 토큰 | 콘솔 또는 관리 API에서 최종 사용자 단위로 폐기(`POST /v1/apps/:id/app-user-revocations`)하거나 실시간 인가·사용량 제어(`POST /v1/apps/:id/end-users/:endUserId/control`)를 적용. 기존 토큰은 즉시 거부되며 턴 전용 단기 토큰은 한 턴만 유효(갱신 없음) | 그 사용자에게만 영향 |
 | 앱 전체 | 콘솔에서 앱 비활성화 | 말단 전부 거부 |
 | 세션 서비스 `/v1` Bearer | `TANSR_SERVE_TOKEN` / `--token`을 바꾸고 재시작 | `/v1` 면 호출자가 동기화해야 함 |
 | webhook `secret` | 수신 측이 먼저 새 값과 이전 값을 동시에 받아들이고, 그다음 세션 서비스 쪽을 바꾸고, 마지막에 이전 값을 철회 | 기간 중 전달 손실 없음 |
 | 당신의 로그인 token(모바일) | 당신의 로그인 체계에 속함. SDK는 401 시 `authProvider`로 최대 2번 다시 받고, 여전히 401이면 종료 상태로 들어가 당신의 명시적 재연결을 기다림 | 토큰을 새로 받았는데도 401이면 폐기나 설정 오류이며, 일시적 흔들림이 아님 |
 
-플랫폼 측에서 토큰 무효화를 유발하는 코드는 하나뿐입니다: `unauthorized`(401). 세션 서비스가 이를 받으면 같은 요청 안에서 캐시된 토큰을 내보내고, 다시 발급하고, 한 번 다시 보냅니다. 단말 쪽 SDK가 이를 보면 위의 2번 수렴 절차를 따릅니다. 다른 코드(403, 429, 5xx)는 모두 토큰이 잘못되었음을 의미하지 않으므로, 그 때문에 다시 발급하지 마세요.
+플랫폼 측에서 토큰 무효화를 유발하는 코드는 하나뿐입니다: `unauthorized`(401). 일반 세션 만료나 폐기 때는 세션 서비스가 캐시를 비우고 한 번 재발급하지만, **응답 사유가 `turn_revoked` 또는 `user_not_authorized`인 경우 SDK와 `@tansr/serve`는 캐시만 비우고 절대 자동 재발급하지 않으며** `authorization_revoked`로 턴을 종료합니다. 다른 코드(403, 429, 5xx)는 토큰 무효를 뜻하지 않으므로 재발급하지 마세요.
+
+### 턴 인가(`requireTurnGrant`)와 비채팅 엔드포인트 적용 범위
+
+앱에서 `tokenPolicy.requireTurnGrant: true` 또는 최종 사용자 실시간 제어(`POST /v1/apps/:id/end-users/:endUserId/control`)를 사용하는 경우:
+
+- **이중 채널 경계**: 부트스트랩 및 읽기 제어면(`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`)은 계속 세션 부트스트랩 토큰(`scope: 'session'`)을 허용하여 턴 단기 토큰을 소모하지 않습니다.
+- **과금 실행 엔드포인트 일괄 강제**: 대화 주 경로 `POST /t1/exchange`뿐 아니라 `POST /t1/websearch`, `POST /t1/imagegen`, `POST /t1/transcribe`, `POST /t1/speak`, `POST /t1/operations/*`, `POST /t1/realtime/sessions`, `POST /t1/documents`, `POST /t1/voices`, `POST /t1/music/sources` 모두에서 `requireTurnGrant`와 사용자 인가·사용량 한도를 일괄 강제합니다. `requireTurnGrant: true` 상태에서 세션 토큰만 보내면 `403 turn_not_authorized`(`detail.reason: 'turn_grant_required'`)를 반환합니다.
+- **대화 턴과 단독 비채팅의 차이**: 대화 턴(`/t1/exchange`)이 중단되면 `msg.retracted`와 영속 `pendingReplay`가 생성되지만, 단독 비채팅 엔드포인트는 대화 기록이나 `pendingReplay`를 남기지 않고 즉시 `403 turn_not_authorized` 또는 `429 usage_limit_reached`를 반환하므로 권한·한도 회복 후 명시적으로 재호출하면 됩니다.
 
 ## 빠른 자가 점검 목록
 

@@ -18,7 +18,7 @@ sources:
   - tansr-cli:doc/rfc/RFC-UAPI-1-统一信封与canonical单模块.md
   - tansr-cli:doc/90-SDK技术手册.md
   - tansr-cli:packages/server/CHANGELOG.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 `/api` 下有四条事件流，各自的帧载荷由所属领域子合同定义。统一事件包络不改变这些载荷，而是在你**显式要求**时给每一帧套上一层同形的外壳，让不同领域的流可以用同一段代码判断「这是哪个领域、游标到哪了、有没有终态」。
@@ -94,8 +94,8 @@ lastVerified: '2026-10-13'
 | 流 | 事件 | `terminalStatus` |
 |---|---|---|
 | 会话 | `turn.completed`、`session.ended` | `completed` |
-| 会话 | `turn.aborted`；`turn.error` 且 `recoverable === false` | `aborted` |
-| 会话 | `server.*` 控制帧、`msg.*`、`tool.*`、未知类型 | `null` |
+| 会话 | `turn.aborted`（含受控截止原因 `authorization_revoked` / `usage_limit_reached`）；`turn.error` 且 `recoverable === false` | `aborted` |
+| 会话 | `server.*` 控制帧、`msg.*`（含撤回帧 `msg.retracted`）、`tool.*`、未知类型 | `null` |
 | 档案 | `material.status`：`received` → `accepted`（只表示受理）；`core-consumed` → `completed`；`rejected` → `aborted`；`pending` / `verified` → `null` | 如左 |
 | 档案 | `binding.status`：`closed` → `completed`；`active` / `backpressured` / `closing` → `null` | 如左 |
 | 档案 | `archive.status`、`archive.records-available`、`material.request` | `null` |

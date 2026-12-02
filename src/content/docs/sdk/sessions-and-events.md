@@ -17,7 +17,7 @@ sources:
   - tansr-cli:doc/11-用户手册.md
   - tansr-cli:packages/sdk/CHANGELOG.md
   - tansr-cli:doc/release/REL-FULL-20261010-核心发行准备.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 SDK 的一句话分工：**智能体循环归 SDK，交互体验归你**。你提供 UI（或没有 UI）、业务函数、权限确认交互；SDK 提供模型接入、工具执行、事件流与状态投影。这一篇讲事件流这条主干。
@@ -158,7 +158,52 @@ await pump;
 - **`SpeakInput.voiceRef?`**：令牌档直连 `session.platform.speak()` 可指定应用私有音色资源，与系统 `voice` 互斥。
 - **`AppQuotaSchema` / `AppQuota`、实时连接与文档临时上传的合同类型**：只是类型与 zod 形的导出，进程内会话不消费它们。
 
-对话太长、目标变了、或者要把活分给子代理时，见[长对话、交接与子代理](/sdk/handoff-and-subagents/)。你现在安装的 `@tansr/sdk` 0.20.1 和命令行 0.11.0 还没有那一篇里的调用。
+对话太长、目标变了、或者要把活分给子代理时，见[长对话、交接与子代理](/sdk/handoff-and-subagents/)。
+
+## 按轮短票授权、双通道分离与持久化待重放（0.24.0 / 0.25.0 起）
+
+如果你的产品需要按每轮对话向自家服务端确认终端用户的权益、余额或配额，并希望停权或触限后**零残缺落盘、解除受控后整条重放**，从 `@tansr/sdk` **0.24.0**（核心闭环）与 **0.25.0**（双通道分流与持久化恢复）起可直接使用以下三组能力（不传 `authorizeTurn` 的存量调用方零行为变化）：
+
+1. **控制面与执行面双通道令牌分离（`requireTurnGrant` 严格配对）**：
+   - 你的服务端继续通过引导接口签发稳定的会话引导票（`scope: 'session'`），传给 `createSession({ token, authorizeTurn })`；当应用在控制台或管理接口开启 `tokenPolicy.requireTurnGrant: true` 后，所有计费执行端点强制要求单轮短票（`scope: 'turn'`）。
+   - SDK 在开启 `authorizeTurn` 时自动走双通道分流：`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*` 等非消费控制面请求始终优先使用会话引导票（仅当静态引导票因重授权代次升级返回 401 时对只读 GET 补发单轮短票）；`/t1/exchange`、`/t1/websearch`、`/t1/imagegen` 等消费执行端点始终携带当前轮短票，轮内多步工具循环复用同一短票，轮末自动清除，下一轮重新调用 `authorizeTurn`。
+   - `authorizeTurn(req)` 收到的上下文包含 `platformSessionId`（平台线层会话 ID）、`turn`、`turnId`、`replayOfTurnId`（重放时自动填入）与 `signal`；你的服务端调用平台 `POST /v1/app-tokens` 时以 `{ endUserId, scope: 'turn', sessionId: platformSessionId, turnId, usageControl }` 铸造短票。若服务端因余额不足、配额用尽或停权拒发，返回 403/429 后 SDK 归一化为 `TurnAuthorizationDeniedError`（带 `.controlState`），零模型出网、历史零污染。
+
+2. **受控截止、历史回滚与 `pendingReplay` 持久化恢复**：
+   - 本轮执行中如遇授权取消（`authorization_revoked`）或输入 / 输出用量达限（`usage_limit_reached`），内核签发 `msg.retracted` 撤回已流出块，禁止残缺内容入史，将历史精确回滚至轮前基线，并生成 `session.pendingReplay`（同步投影到 `SessionView.state.pendingReplay`）。
+   - 自 **0.25.0** 起，`SessionRecordMeta.pendingReplay` 与 `SessionStore.recordPendingReplay(sessionId, pending | null)` 随内置 `createFileSessionStore` 原生落盘。终端应用重启、重建窗口或通过 `createSession({ resume })` 恢复会话后，`session.pendingReplay` 与 `createSessionView(session)` 首帧自动水合，不会丢失待重放轮。
+
+3. **安全整条重放与显式丢弃**：
+   - 用户充值、续费或解除停权后，调用 `await session.replayPendingTurn({ acknowledgeSideEffects? })` 整条重放（重放调用 `authorizeTurn` 时自动带上 `replayOfTurnId`）。若原轮在截止前已执行过非只读工具，必须由用户确认并显式传入 `{ acknowledgeSideEffects: true }`，否则 SDK 恒拒绝以防重复外部副作用。
+   - 如用户放弃该轮，调用 `await session.discardPendingReplay()`：自 **0.25.0** 起会同步清空 `session.pendingReplay`、清除存储落盘状态，并立即通知所有已挂载的 `SessionView`（亦公开导出 `clearSessionViewPendingReplay` 与 `view.clearPendingReplay()`）。
+
+```ts
+import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
+
+const session = await createSession({
+  baseUrl,
+  store,
+  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
+  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+    const res = await fetch(`${yourBackend}/api/turns/authorize`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      signal,
+    });
+    const body = await res.json();
+    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
+    return { token: body.token, expiresAt: body.expiresAt };
+  },
+});
+
+const view = createSessionView(session);
+if (session.pendingReplay) {
+  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
+  // Or discard: await session.discardPendingReplay();
+}
+```
 
 ## 相关
 

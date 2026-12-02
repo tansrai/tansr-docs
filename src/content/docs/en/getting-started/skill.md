@@ -1,6 +1,6 @@
 ---
 title: Build a product with a coding assistant
-description: Install the published @tansr/skill 0.1.6 into Codex, Cursor, or another coding assistant, describe the product in one request, and let the assistant build the interface, business tools, and Tansr wiring. Installation does not create an account, call a model, or deploy an app.
+description: Install the published @tansr/skill 0.2.1 into Codex, Cursor, or another coding assistant, describe the product in one request, and let the assistant build the interface, business tools, and Tansr wiring. Installation does not create an account, call a model, or deploy an app.
 zone: docs
 category: getting-started
 related:
@@ -8,21 +8,21 @@ related:
   - getting-started/serve
   - unified-api/clients
   - security
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 Tansr Skill is development guidance installed into a coding assistant. It is not a runtime skill inside your app, and it is not `@tansr/sdk`. You describe the product; the assistant follows that guidance to produce a runnable interface, business data, and Tansr wiring. Installation does not create a platform account, call a model, or deploy an app.
 
-The published package on npm is `@tansr/skill` **0.1.6** (`latest` and `next` have both pointed at it since 2026-10-09). The package includes the reference for .NET, Go, Rust, Python, and C++. Choose a published package from [Clients by language](/en/unified-api/clients/) on this site. Do not install `0.1.5`: it exits with `INVALID_RELEASE` before writing files and is marked deprecated. `0.1.4` was not distributed as `latest`.
+The published package on npm is `@tansr/skill` **0.2.1** (`latest` and `next` have both pointed at it since 2026-12-02, aligned with `@tansr/sdk@0.25.0`, `@tansr/serve@0.19.0`, `@tansr/cli@0.16.0`, `@tansr/api-client@0.7.0`, and `@tansr/protocol@0.5.0`, with starter examples covering per-turn `authorizeTurn`, dual-channel `requireTurnGrant`, and durable `pendingReplay`). The package includes the reference for .NET, Go, Rust, Python, and C++. Choose a published package from [Clients by language](/en/unified-api/clients/) on this site. Do not install `0.1.5`: it exits with `INVALID_RELEASE` before writing files and is marked deprecated. `0.1.4` was not distributed as `latest`.
 
 ## Install
 
 You need Node.js ≥ 22.19 and npm. Run the commands in the directory where you will build the product. The example uses Codex at project scope. Change only `--host` for another assistant. Change `project` to `user` when the skill should be available in every project.
 
 ```sh
-npx --yes @tansr/skill@0.1.6 hosts
-npx --yes @tansr/skill@0.1.6 preview --host codex --scope project
-npx --yes @tansr/skill@0.1.6 install --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 hosts
+npx --yes @tansr/skill@0.2.1 preview --host codex --scope project
+npx --yes @tansr/skill@0.2.1 install --host codex --scope project --yes
 ```
 
 Read the path from `preview` before installing. On a conflict, the installer keeps the existing content. Install only the one location you selected.
@@ -65,10 +65,10 @@ The assistant should deliver a runnable interface and a business result, not onl
 Use the same `--host` and `--scope` you installed with:
 
 ```sh
-npx --yes @tansr/skill@0.1.6 status --host codex --scope project
-npx --yes @tansr/skill@0.1.6 update --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 rollback --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 uninstall --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 status --host codex --scope project
+npx --yes @tansr/skill@0.2.1 update --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 rollback --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 uninstall --host codex --scope project --yes
 ```
 
 `status` checks files only. It does not prove the assistant loaded the skill. `rollback` returns to the recorded previous version. Uninstall keeps files you changed, other skills, and the product you already built. If an install was interrupted, read `status` first, then run `recover --yes` for that same target.

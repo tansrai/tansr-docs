@@ -1,6 +1,6 @@
 ---
 title: プログラミング助手で製品を作る
-description: 公開済みの @tansr/skill 0.1.6 を Codex や Cursor などのプログラミング助手へ入れ、製品を一文で頼むと、助手が画面、業務ツール、Tansr の接続を作ります。インストールはアカウント作成、モデル呼び出し、配備をしません。
+description: 公開済みの @tansr/skill 0.2.1 を Codex や Cursor などのプログラミング助手へ入れ、製品を一文で頼むと、助手が画面、業務ツール、Tansr の接続を作ります。インストールはアカウント作成、モデル呼び出し、配備をしません。
 zone: docs
 category: getting-started
 related:
@@ -8,21 +8,21 @@ related:
   - getting-started/serve
   - unified-api/clients
   - security
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 Tansr Skill はプログラミング助手に入れる開発手順です。アプリ実行時のスキルではなく、`@tansr/sdk` でもありません。作りたい製品を書くと、助手がその手順で動く画面、業務データ、Tansr の接続を作ります。インストールだけではプラットフォームのアカウントはできず、モデルも呼ばず、アプリも配備しません。
 
-npm の公開パッケージは `@tansr/skill` **0.1.6** です（2026-10-09 から `latest` と `next` はどちらもこれです）。パッケージには .NET、Go、Rust、Python、C++ の参照があります。公開パッケージの版は当サイトの[各言語のクライアント](/ja/unified-api/clients/)に従ってください。`0.1.5` は書き込み前に `INVALID_RELEASE` で終わり、廃止済みなので入れないでください。`0.1.4` は `latest` として配られていません。
+npm の公開パッケージは `@tansr/skill` **0.2.1** です（2026-12-02 から `latest` と `next` はどちらもこれです。`@tansr/sdk@0.25.0`、`@tansr/serve@0.19.0`、`@tansr/cli@0.16.0`、`@tansr/api-client@0.7.0`、`@tansr/protocol@0.5.0` に対応し、ターン単位の短期トークン認可 `authorizeTurn`、二重チャネル分離 `requireTurnGrant`、永続 `pendingReplay` のテンプレートを備えます）。パッケージには .NET、Go、Rust、Python、C++ の参照があります。公開パッケージの版は当サイトの[各言語のクライアント](/ja/unified-api/clients/)に従ってください。`0.1.5` は書き込み前に `INVALID_RELEASE` で終わり、廃止済みなので入れないでください。`0.1.4` は `latest` として配られていません。
 
 ## インストール
 
 Node.js 22.19 以上と npm が必要です。製品を作るディレクトリで実行します。例は Codex のプロジェクト範囲です。助手を変えるときは `--host` だけを替え、全プロジェクトで使うときは `project` を `user` にします。
 
 ```sh
-npx --yes @tansr/skill@0.1.6 hosts
-npx --yes @tansr/skill@0.1.6 preview --host codex --scope project
-npx --yes @tansr/skill@0.1.6 install --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 hosts
+npx --yes @tansr/skill@0.2.1 preview --host codex --scope project
+npx --yes @tansr/skill@0.2.1 install --host codex --scope project --yes
 ```
 
 先に `preview` の書き込み先を見ます。衝突があるときは既存の中身を残します。選んだ一箇所だけを入れます。
@@ -65,10 +65,10 @@ Kimi のプロジェクト導入は Git のルートから実行します。設�
 `--host` と `--scope` は入れたときと同じ組にします。
 
 ```sh
-npx --yes @tansr/skill@0.1.6 status --host codex --scope project
-npx --yes @tansr/skill@0.1.6 update --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 rollback --host codex --scope project --yes
-npx --yes @tansr/skill@0.1.6 uninstall --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 status --host codex --scope project
+npx --yes @tansr/skill@0.2.1 update --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 rollback --host codex --scope project --yes
+npx --yes @tansr/skill@0.2.1 uninstall --host codex --scope project --yes
 ```
 
 `status` はファイルだけを見ます。助手が読み込んだ証明にはなりません。`rollback` は記録された前の版へ戻します。削除しても、自分で変えたファイル、ほかのスキル、すでに作った製品は残ります。インストールが途中で止まったときは、先に `status` を見て、同じ対象へ `recover --yes` を実行します。

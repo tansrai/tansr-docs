@@ -22720,303 +22720,6 @@ interface CreateFileCheckpointStoreOptions {
  */
 declare function createFileCheckpointStore(options: CreateFileCheckpointStoreOptions): CheckpointStore;
 
-/**
- * SessionStore 可注入存储接口。
- *
- * 定位:SDK 会话存储的**唯一承诺面**(kernel journal 原语恒不经
- * SDK 出口导出,FileSessionStore 只作内部消费)。「存哪」被本接口抽象掉——
- * 本地文件(createFileSessionStore)、开发者自建 DB、平台托管(后续)
- * 三态同形,createSession 的 resume/store 双字段恒不随存储后端变化。
- *
- * 概念收敛:对外「会话」= AgentSession 逻辑会话,一个
- * sessionId 一段历史;存储内部的卷/纪元轮换是实现细节,list 面恒按逻辑
- * 会话呈现。
- */
-
-/** 会话存储登记行(元数据半边;内容经 get 另取,list 恒不携内容) */
-interface SessionRecordMeta {
-    /** 逻辑会话 id(= AgentSession.sessionId;缺省 UUID 形制,可显式供给) */
-    sessionId: string;
-    /** ISO-8601 创建时间 */
-    createdAt: string;
-    /** ISO-8601 最近提交时间(list 排序锚) */
-    updatedAt: string;
-    /** 会话标题(缺省 = 首条用户输入截断;可显式供给) */
-    title?: string;
-    /**
-     * 平台会话 id(ULID 26 位 Crockford):令牌档 createSession
-     * per-AgentSession 铸造并经 twp meta.sessionId 出线,ULID↔内核 UUID 映射
-     * 落在此键——平台侧会话行(归因/续租/亲和)与本地记录互认的桥。
-     * resume 径**沿用**此键——缓存键/粘性/归因跨 resume 延续;旧记录无键时 resume 铸新并补录。
-     */
-    platformSessionId?: string;
-    /** 开发者自留元数据域(SDK 恒不消费其内容) */
-    meta?: Record<string, unknown>;
-    /**
-     * 会话**当前**工作目录(meta.json `cwd`):建档写入 createSession 的会话 cwd(server 份
-     * AgentStoredSessionMeta.cwd 同笔),setCwd 切换后经 recordCwdChange 改写为新值;
-     * resume 对账锚。旧记录亦有本键(值为当时进程 cwd)。
-     */
-    cwd?: string;
-    /**
-     * cwd 中途切换史(meta.json `cwdHistory`,原文 JSON 扩展键,platformSessionId 同法):
-     * 按切换序追加,`cwdHistory[0].from` 即创建期 cwd。未切换过的会话无本键。
-     */
-    cwdHistory?: readonly SessionCwdChange[];
-    /**
-     * 本会话由哪个会话的哪份快照 fork 而来(store.fork 建档时记入
-     * meta.json `forkedFrom`,kernel SessionMetaSchema 可选位;createFileSessionStore 读出)。
-     * 直建 / resume / 五方法回落径 fork 出的会话缺席。列举面据此呈现血缘;SDK 恒不据此改行为。
-     */
-    forkedFrom?: {
-        sessionId: string;
-        checkpointId: string;
-    };
-}
-/** 一次 cwd 切换记录(SessionStore.recordCwdChange 入参 / meta.cwdHistory 元素同形) */
-interface SessionCwdChange {
-    /** ISO-8601 切换时刻 */
-    at: string;
-    /** 切换前 cwd(绝对路径) */
-    from: string;
-    /** 切换后 cwd(绝对路径;切换后 meta.cwd 同值) */
-    to: string;
-}
-/** create 登记参数(sessionId 缺省由 store 铸造 UUID) */
-interface SessionStoreCreateInit {
-    sessionId?: string;
-    title?: string;
-    /**
-     * 平台会话 ULID(令牌档装配注入;重复登记时以新值对账更新——resume 恒沿用已存值,
-     * 故在场值只会是同值或旧记录无键的首次补录)
-     */
-    platformSessionId?: string;
-    meta?: Record<string, unknown>;
-    /**
-     * 会话工作目录(server 份 create init.cwd 同笔):首次建档写入 meta.cwd;缺席沿
-     * process.cwd() 旧值;既有记录恒不改写(创建期事实,切换走 recordCwdChange)。
-     */
-    cwd?: string;
-}
-/** commit 附带信息(与 CreateSessionOptions.onHistoryCommit 的 meta 同形) */
-interface SessionStoreCommitMeta {
-    /**
-     * SDK 生成的不透明附件准入状态。声明 attachmentCheckpoints 的 Store 须与
-     * history 同次保存并原样读回；不得解析、构造或接受客户端 metadata 替代此值。
-     */
-    readonly attachmentCheckpoint?: unknown;
-    /**
-     * true = 历史前缀被就地改写(session.compacted 压缩折叠 /
-     * session.microcompacted 存根化),已存内容不再与之对齐——实现方不得按
-     * 长度增量追加,须整卷轮换(demo persistence 先例)。
-     */
-    readonly rewritten: boolean;
-    /**
-     * 改写原因(compaction = 压缩折叠 / clear = 清空 / restore = 自快照
-     * 恢复);缺席 = 非改写,或改写仅来自存根化。实现方只需消费 rewritten,本位为
-     * 可解释性/审计用(如 cli 卷首 compact_boundary.trigger 同义)。
-     */
-    readonly reason?: 'compaction' | 'clear' | 'restore';
-}
-/** get 终值(meta + 完整历史;resume 径另过配对治理,见 session.ts) */
-interface SessionRecord {
-    meta: SessionRecordMeta;
-    messages: IRMessage[];
-    /** 与本次 messages 同次保存的不透明附件准入状态；只原样返回 SDK 曾提交的值。 */
-    readonly attachmentCheckpoint?: unknown;
-    /** Store 实际修复了本次历史时设为 true；SDK 将失效引用并保留累计准入预算。 */
-    readonly attachmentReferencesInvalidated?: boolean;
-}
-/** store.fork 输入(AgentSession.fork / createSession({ fork }) 经此落新会话记录) */
-interface SessionStoreForkInput {
-    /** 源会话 id(= checkpoint.sessionId;源会话记录恒不改) */
-    sourceSessionId: string;
-    /** 作为新会话初始历史的快照(逻辑形,image 已内联;CheckpointStore.get 产物) */
-    checkpoint: Checkpoint;
-    /** 新会话 id;缺省由 store 铸造 UUID */
-    newSessionId?: string;
-    /** 新会话工作目录(记入 meta;缺省沿源会话 = AgentSession 当前 cwd) */
-    cwd: string;
-    /** 新会话标题(缺省与 create 同律:首条用户输入截断) */
-    title?: string;
-}
-/**
- * 会话存储接口(五方法为承诺面,其余成员纯加法可选)。实现纪律:
- * - commit 的 rewritten=true 须整卷轮换(语义见 SessionStoreCommitMeta);
- * - 存储损坏恒结构化报错(throw),恒不静默返回残缺历史(改坏存储文件须报错不静默);
- * - list 恒不携消息内容(枚举是元数据面);
- * - create 幂等(同 sessionId 重复登记返回既有记录,platformSessionId
- *   以新值对账更新——resume 后的 AgentSession **沿用**记录已存
- *   平台 ULID,本对账写只在旧记录无键时补录新铸值)。
- */
-interface SessionStore {
-    /**
-     * 可选：承诺 attachmentCheckpoint 与历史原子保存、按会话域原样恢复。
-     * 不支持时省略；原五方法 Store 继续保持原行为，不得伪造缺失状态。
-     */
-    readonly attachmentCheckpoints?: true;
-    /** 建会话(登记 meta;id 由 store 铸造或调用方供给;幂等) */
-    create(init: SessionStoreCreateInit): Promise<SessionRecordMeta>;
-    /** 取单会话(meta + 完整历史;不存在返回 null;损坏结构化 throw) */
-    get(sessionId: string): Promise<SessionRecord | null>;
-    /** 列会话(按 updatedAt 倒序;恒无内容) */
-    list(filter?: {
-        limit?: number;
-    }): Promise<SessionRecordMeta[]>;
-    /** 轮末提交(对接 onHistoryCommit;rewritten=true 须整卷轮换) */
-    commit(sessionId: string, history: readonly IRMessage[], meta: SessionStoreCommitMeta): Promise<void>;
-    /** 删除/归档(FileSessionStore = 目录删除;平台实现 = 归档语义) */
-    delete(sessionId: string): Promise<void>;
-    /**
-     * 可选:历史分页读——消息索引口径(offset = IRMessage[]
-     * 下标,limit = 至少返回的消息数),不暴露段/游标。实现纪律:
-     * - 返回切片恒**配对完整**:start 向前对齐到 ≤ offset 的干净边界(结果 `offset`
-     *   如实回填对齐后的起点),end 向后对齐到 ≥ offset+limit 的干净边界(limit 是
-     *   下限,为凑齐工具轮可多返回);`total` 为该会话全量消息数;
-     * - 会话不存在返回 null;存储损坏结构化 throw(与 get 同律);
-     * - `limit: 0` 合法 = 只取 total(实现应避免为此全量装载);
-     * - createFileSessionStore 以段清单跳读实现(readTail,只装尾部所需段);自建 store
-     *   不实现即由 readHistoryPage() 回落 `get` 全量切片(五方法承诺不变,本成员纯加法)。
-     * 与 server v2 store 同构双份(server 份多 endUserId 首参)。
-     */
-    getHistoryPage?(sessionId: string, page: {
-        offset: number;
-        limit: number;
-    }): Promise<{
-        messages: IRMessage[];
-        total: number;
-        offset: number;
-        nextOffset: number;
-    } | null>;
-    /**
-     * 可选(同居缺省):store 自带的、与会话同生命周期的快照存储。
-     * createSession 在 `checkpoints.store` / `checkpoints.dir` 皆缺席时取之作为快照
-     * 落点(createFileSessionStore 提供:<sessionDir>/checkpoints,随 delete 一并
-     * 消失);自建 store 不提供即 = 快照未接线(相关方法结构化拒绝,恒不静默)。
-     * 五方法承诺不变(本成员为纯加法)。
-     */
-    readonly checkpoints?: CheckpointStore;
-    /**
-     * 可选:登记一次 cwd 中途切换——实现须把 `meta.cwd` 改写为
-     * `change.to` 并把 change 追加到 `meta.cwdHistory`(切换即刻、与历史提交无关;不改
-     * updatedAt)。会话不存在结构化 throw(session_not_found)。createFileSessionStore 以
-     * meta.json 原文读-改-写实现;自建 store 不实现即 = 切换不落盘(AgentSession.setCwd
-     * 照常成功,仅无持久化记录——五方法承诺不变,本成员纯加法)。
-     * 与 server v2 store 同构双份(server 份多 endUserId 首参)。
-     */
-    recordCwdChange?(sessionId: string, change: SessionCwdChange): Promise<void>;
-    /**
-     * 可选:自快照 fork 出新会话记录——源会话恒不改;新会话历史 =
-     * 快照 messages(实现方须配对治理,kernel 原语内置);新会话不被打开(调用方随后 resume)。
-     * createFileSessionStore 经 kernel forkSessionFromCheckpoint 落地(新卷首记录 kind='fork' +
-     * meta.forkedFrom + 附件按 sha 复制);自建 store 不实现即由 AgentSession.fork 回落五方法
-     * (create + commit 全量历史)——功能同在,只无血缘记录(五方法承诺不变,本成员纯加法)。
-     */
-    fork?(input: SessionStoreForkInput): Promise<{
-        sessionId: string;
-    }>;
-    /**
-     * 可选(server 份 `ServeAgentSessionStore.flush` 同笔):等待在飞提交 settle 与冷层上传
-     * 队列排空(进程退出前调用可保证封存段已上传 / 冷清单已提交)。无冷层 = 等在飞 settle 后即 `true`;超时 / 中止
-     * `false`(热层已耐久,只是冷层积压未清)。createFileSessionStore 提供；自建 store 不实现仅表示无全局 flush 能力，
-     * 不表示其 commit 同步。AgentSession.drain 缺省只等本会话真实提交；flushStore:true 才调用借用 store 的全局
-     * flush，调用可能同时等待其他会话。SDK 观察预算包住整个 Promise，不把观察者的取消传给共享 flush。
-     */
-    flush?(options?: {
-        timeoutMs?: number;
-        signal?: AbortSignal;
-    }): Promise<boolean>;
-    /**
-     * 可选(server 份同笔):就绪探针——分层存储热盘触顶(`policy.hotRetention.maxBytes`,已提交
-     * 段逐出后仍越帽)→ `{ ready:false, reason:'store_hot_full' }`,否则 `{ ready:true }`。宿主据此拒新建 / 摘流。
-     * 缺席 = 恒就绪(本成员纯加法)。
-     */
-    readiness?(): {
-        ready: boolean;
-        reason?: string;
-    };
-}
-
-/**
- * `AgentSession.drain()` 的选项:`timeoutMs` 观察预算(缺省 30 秒;Infinity = 不限)、`signal` 只取消
- * 观察者不取消共享工作、`flushStore` 是否顺带调用借用 store 的全局 flush、`retryPersistence` 是否
- * 重试此前失败的持久化提交、`force` 观察预算耗尽后是否强制释放自有资源(见字段说明)。
- */
-interface SessionDrainOptions {
-    timeoutMs?: number;
-    signal?: AbortSignal;
-    flushStore?: boolean;
-    retryPersistence?: boolean;
-    /**
-     * 已关闭会话的收尾观察在 `timeoutMs` 内未确认(适配器违约:settle 回 pending>0 / 超时,或收尾仍在飞)时,
-     * 强制释放自有资源(会话级 MCP host 等)并以结构化失败(`*_settlement_incomplete` / `*_settlement_forced`)
-     * 交付,再以同一预算等待释放完成。缺省 false = 只观察不强制(既有语义:未确认即不关自有资源)。
-     * 对未关闭的会话无效。
-     */
-    force?: boolean;
-}
-/** 生命周期失败发生的阶段(查询环 / 空闲操作 / 存储提交 / 历史回调 / cwd 提交 / store flush / MCP 关闭 / 装配回滚) */
-type SessionLifecyclePhase = 'query' | 'idle_operation' | 'store_commit' | 'history_callback' | 'cwd_commit' | 'store_flush' | 'mcp_close' | 'assembly_rollback';
-/** 一条生命周期失败事实:操作序号、阶段、稳定码、原始错误与是否已被后续操作修复 */
-interface SessionLifecycleFailure {
-    operationId: number;
-    phase: SessionLifecyclePhase;
-    code: string;
-    cause: unknown;
-    recovered: boolean;
-}
-/**
- * `drain()` 的结果:终态(`completed` / `failed` / `timeout` / `cancelled`)、是否已关闭、各类在飞计数、
- * 失败清单(窗口滚动淘汰,`failureCount` 为总数、`omittedFailures` 为被淘汰条数)与清理证据。
- */
-interface SessionDrainResult {
-    status: 'completed' | 'failed' | 'timeout' | 'cancelled';
-    closed: boolean;
-    pending: {
-        query: number;
-        idleOperations: number;
-        commits: number;
-        cleanup: number;
-        storeFlush: number;
-    };
-    failures: readonly SessionLifecycleFailure[];
-    failureCount: number;
-    omittedFailures: number;
-    cleanupEvidence: readonly {
-        resource: 'mcp';
-        level: 'transport-completion' | 'connector-close-promise';
-    }[];
-}
-/**
- * 可等待清理完成的句柄(`SdkLifecycleError.cleanup` 携带;`drain()` 等待在飞释放并返回结果;
- * `force` 语义同 `SessionDrainOptions.force`:收尾观察预算耗尽后强制释放自有资源)
- */
-interface SdkCleanupHandle {
-    drain(options?: Pick<SessionDrainOptions, 'timeoutMs' | 'signal' | 'force'>): Promise<SessionDrainResult>;
-}
-/** 诊断可滚动淘汰；各阶段未修复失败事实独立保留，不因窗口滚动消失。 */
-declare class LifecycleLedger {
-    #private;
-    operation(): number;
-    fail(operationId: number, phase: SessionLifecyclePhase, cause: unknown, code?: string): void;
-    recover(phase: SessionLifecyclePhase, through?: number): void;
-    get failed(): boolean;
-    omitFailures(count: number): void;
-    snapshot(): Pick<SessionDrainResult, 'failures' | 'failureCount' | 'omittedFailures'>;
-}
-/** 会话与单轮装配复用所有权、真实在飞操作及显式重试边界。 */
-declare class OwnedResources implements SdkCleanupHandle {
-    #private;
-    readonly ledger: LifecycleLedger;
-    add(release: () => Promise<void>, evidence?: () => SessionDrainResult['cleanupEvidence']): void;
-    get pending(): number;
-    get inFlight(): Promise<void> | undefined;
-    get evidence(): SessionDrainResult['cleanupEvidence'];
-    dispose(): Promise<void>;
-    drain(options?: Pick<SessionDrainOptions, 'timeoutMs' | 'signal'>): Promise<SessionDrainResult>;
-    rollback(cause: unknown): Promise<never>;
-}
-
 /** 平台业务段的组合策略；不表示模型指令或权限的强制优先级。 */
 type SystemPromptPolicy = 'fallback' | 'prepend';
 /** 本轮生效的业务提示词组合事实:采用的策略与 system 段来源(无 / 仅平台 / 仅 SDK / 平台+SDK) */
@@ -24995,354 +24698,126 @@ requireCapabilities?: boolean): Promise<FetchedAppBundle>;
  */
 declare function assemblePlatformModel(options: AssemblePlatformModelOptions): Promise<AssembledPlatformModel>;
 
-/**
- * 环2 内置工具词表:前 12 名与 AppCapabilities.tools 的工具位同名;媒体四名
- * 工具位 = AppCapabilities.platform 同名位。
+/** Explicit trusted storage and current-source authorization for automatic memory maintenance.
+ * The host owns source identity, write atomicity and uncertain remote outcomes. The session's
+ * explicit permission configuration still governs every model tool. No filesystem adapter is added.
  */
-type BuiltinToolName = 'read' | 'write' | 'edit' | 'glob' | 'grep' | 'list' | 'shell' | 'webFetch' | 'webSearch' | 'http' | 'todoWrite' | 'askUser' | PlatformCapabilityName;
-/**
- * 媒体四名(BuiltinToolName 子集;与 AppCapabilities.platform 同名——webSearch 位仍在能力契约
- * 但恒不在此词表)。兼作 `tools.platform` 兼容别名词表;speechToText / textToSpeech 为两独立面
- * (/t1/asr、/t1/tts)。
- */
-type PlatformCapabilityName = 'imageGen' | 'videoGen' | 'speechToText' | 'textToSpeech';
-/** 三环工具入口(CreateSessionOptions.tools / ManagedQueryOptions.tools) */
-interface SdkToolsOptions {
-    /**
-     * 环2 内置工具选择(词表:read/write/edit/glob/grep/list/shell/webFetch/
-     * webSearch/http/todoWrite/askUser + 媒体四名 imageGen/videoGen/speechToText/
-     * textToSpeech)。缺席 = 装配能力位放行的全部本地内置工具(**媒体四名恒不在缺省
-     * 全集**);空数组 = 零内置(纯自定义工具场景)。显式列出位关工具报可读错。
-     * webSearch 双门:除工具位外还需令牌档材料 + platform.webSearch 位
-     * (后端恒平台通道,SDK 恒不 BYO)——缺席选择时通道不备静默不装,显式选择
-     * 即 fail-fast 分因可读错。媒体四名:工具位 = capabilities.platform.<name>,
-     * 后端恒平台提供方——位关 / 令牌档材料缺席(托管/注入档)显式选择即 fail-fast 可读错。
-     */
-    builtin?: readonly string[];
-    /**
-     * @deprecated 兼容别名:词表 imageGen/videoGen/speechToText/textToSpeech
-     * 与 tools.builtin 同名四值等价——等价并入 builtin 选择集(同名同描述同 schema 同序),
-     * 校验与文案不变(位关恒 fail-fast;材料缺席 fail-fast 指引令牌档)。新写法请用
-     * tools.builtin。webSearch 已并入 tools.builtin,此处显式列出报迁移指引。
-     */
-    platform?: readonly string[];
-    /** 环1 自定义工具(defineTool 产物;kernel Tool 形态直给亦可) */
-    custom?: readonly Tool[];
+interface SessionMemoryMaintenanceOptions {
+    /** Absolute directory fenced by the shared memory tools. */
+    dir: string;
+    /** Read the host's current authorization. Revocation retires this session's maintenance. */
+    enabled: () => boolean;
+    extraction?: MemoryExtractionHost;
+    consolidation?: MemoryConsolidationHost;
 }
-/**
- * 平台通道装配材料(令牌档专属):baseUrl/token 来自会话令牌档,令牌只穿透进
- * 提供方闭包(恒不进工具定义/toolDefs)。WebSearch 平台后端与媒体四工具平台提供方同一材料闸。
- * 托管/注入档无平台网关连接,恒缺席。
- */
-interface PlatformToolContext {
-    baseUrl: string;
-    token: string;
-    /** fetch 注入缝(测试桩网关;缺省全局 fetch) */
-    fetchImpl?: typeof fetch;
-    /**
-     * bundle 授权媒体模型集(媒体池化顺位取用):令牌档装配自
-     * assemblePlatformModel 随取随注——媒体四工具描述自列授权集(顺位第一 =
-     * model 缺省生效模型),集成方零手配。缺席(注入档测试直构等)= 工具描述按
-     * 未知集处理(仍可显式点名)。
-     */
-    platformModels?: AppBundlePlatformModels;
-}
-/** `buildSdkToolSet` 的输入:三环工具选择 + 能力位档 + 各内置工具所需材料(交互通道 / 平台材料 / 出网客户端 …) */
-interface BuildSdkToolSetOptions {
-    /** 三环工具入口;缺席 = 只装能力位放行的内置工具 */
-    tools?: SdkToolsOptions;
-    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
-    capabilities?: AppCapabilities;
-    /** AskUser 交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
-    promptChannel?: PromptChannel;
-    /** TodoWrite 台账;缺省自建(会话级内存态);onChange 由 session 装配注入 */
-    store?: TodoStore;
-    /** 平台通道材料(令牌档注入;缺席 = 显式选择媒体四名即 fail-fast 指引令牌档) */
-    platformContext?: PlatformToolContext;
-    /**
-     * 装配期告警回调(通用告警通道,createSession 注入 `warn`):目前只出
-     * `tools_platform_deprecated`(`tools.platform` 兼容别名弃用提示,每次装配一条,
-     * `detail.names` = 别名里的媒体名)。缺席 = 静默(低阶 runAgent / query 径无通道)。
-     */
-    onWarning?: (warning: SdkWarning) => void;
-    /**
-     * 出网客户端(三层 SSRF × 代理复合;WebFetch / Http 同经此出网)。缺省进程级
-     * 共享实例(sdkEgressClient);宿主 / 测试可注入。
-     */
-    egress?: EgressClient;
-    /**
-     * Http 工具 auth 可引用的环境变量名单(托管档 = 配置段 `http.allowedAuthEnvVars`,
-     * assembleTooling 以 `httpAllowlistForTool(loaded.http)` 展开传入,与 HookEngine
-     * `allowedHeaderEnvVars` 同一键)。缺席 = 不限(令牌 / 注入档无本地配置来源;hard-safety 兜底)。
-     */
-    allowedAuthEnvVars?: readonly string[];
-    /**
-     * Read 图片分支的模型能力谓词(kernel 门 2)。装配层把**当前**会话
-     * 模型的 imageInputMode 以 getter 注入(setModel 热切换即时生效;取值在工具执行时点);
-     * 缺席 = 未接线 = Read 图片径 fail-closed 恒拒并如实说明「capability: unknown」。
-     */
-    imageInput?: () => InputModalityMode | undefined;
-    /** CMO-A15：原会话 spill 的只读身份材料；执行时取值，不扩大 Read 权限。 */
-    spillReader?: () => SpillReader | undefined;
-}
-/** `tools.platform` 兼容别名弃用提示的告警码(source 'sdk',经 onWarning / sdk.notice 回落) */
-declare const TOOLS_PLATFORM_DEPRECATED_CODE = "tools_platform_deprecated";
-/** `buildSdkToolSet` 的产物:kernel 工具注册表 + 送模型的工具定义 + custom 工具 guide 聚合段 */
-interface SdkToolSet {
-    registry: ToolRegistry;
-    toolDefs: IRToolDef[];
-    /** custom 工具 guide 聚合段(无 guide 时 null;调用方追加到 system 尾) */
-    guideSegment: IRSystemSegment | null;
-}
-/** Tool.inputSchema(zod)→ IRToolDef 三字段(剥 $schema 元字段省 token) */
-declare function toToolDef(tool: Tool): IRToolDef;
-/**
- * builtin 选择集裁剪:显式选择逐名校验(未知名/位关 fail-fast),缺席按
- * 能力位静默过滤全集。返回按固定装配序排列(去重)。
- * 媒体四名(D-M4):位 = capabilities.platform.<name>;缺席选择(全集档)恒不装——
- * 位开亦然(既有 App 不因位开而突然多四个计费工具;工具定义进每次 prompt 有 token 成本)。
- */
-declare function resolveBuiltinSelection(selection: readonly string[] | undefined, capabilities: AppCapabilities): BuiltinToolName[];
-/**
- * platform 兼容别名解出(D-M3;校验 + 装配序):未知名/位关恒 fail-fast 可读错(文案逐字沿
- * 迁移前);返回按 PLATFORM_NAMES 固定序去重的选择集——buildSdkToolSet 将其**等价并入 builtin
- * 选择集**(同名同描述同 schema 同序同材料闸,A-1),恒不 fail-fast(与 S-WS2 webSearch 迁移
- * 指引不同:imageGen/videoGen 已随 @tansr/sdk@0.10.0 tools.platform 发布,下一版不应破坏)。
- */
-declare function resolvePlatformSelection(selection: readonly string[] | undefined, capabilities: AppCapabilities): PlatformCapabilityName[];
-/** guide 段的语义标签(IRSystemSegment.label;skills 索引段同款纪律) */
-declare const TOOL_GUIDE_LABEL = "tool-guides";
-/**
- * custom 工具 guide 聚合段(「Tool usage guide」;无任何 guide 返回 null,
- * 空 text 段对部分 provider 非法,与 skills 索引段跳过语义一致)。guide
- * 文本来自开发者(与 system 选项同权,非终端不受信输入),不做转义。
- */
-declare function buildToolGuideSegment(custom: readonly Tool[]): IRSystemSegment | null;
-/**
- * 聚合工具集:三环入口 + 能力位裁剪 → { registry, toolDefs, guideSegment }。
- * registry(执行面)与 toolDefs(模型可见面)来自同一数组,名字集合恒一致;
- * custom 同名冲突由 registry 注册 throw 暴露(装配期编程错误)。
- */
-declare function buildSdkToolSet(options?: BuildSdkToolSetOptions): SdkToolSet;
-
-/**
- * SDK 托管装配:五层配置 → ProviderRegistry → fallback 链 client,以及「权限引擎 → hooks → 工具集 →
- * 权限门 → 调度执行器」的工装一站式(assembleTooling,createSession 与托管 query 共用,两处语义恒一致)。
- *
- * 全部经 @tansr/kernel 与 @tansr/providers 公共 API 完成,不 import @tansr/cli。客户端形态与 cli 同源:
- * 链装配由 providers buildAliasClient 单源承载——fallbacksFor(alias) 有序链包 FallbackModelClient,每 entry
- * 自动套 RetryingModelClient(entry 内先重试,耗尽再切换);链首 client 立即构造(缺 key / 未知 provider
- * 在装配期结构化抛出,而非首次 stream 的流内错误)。
- *
- * 与 cli 的裁剪差异:不含 TANSR_TEST_* 环境变量回退通路——SDK 托管档只认五层配置文件或注入的 config。
- */
-
-/** 托管档单轮 modelTurns 护栏缺省(失控保护;与 serve 对齐) */
-declare const DEFAULT_MAX_TURNS = 200;
-/** `assembleManagedModel` 的选项:模型别名与配置来源 / 注入缝(全部可选,缺省 = 当前目录五层配置 + 'main') */
-interface AssembleManagedModelOptions {
-    /** 模型别名(main/fast/reasoning/自定义)或 ref(provider/model);缺省 'main' */
-    model?: string;
-    /** 项目层配置发现起点;缺省 process.cwd() */
-    cwd?: string;
-    /** 环境变量注入缝(配置路径变量与 API key 读取共用);缺省 process.env */
-    env?: Record<string, string | undefined>;
-    /** fetch 注入缝(透传协议适配器;测试不发真实请求) */
-    fetchImpl?: typeof fetch;
-    /** 已装载配置注入缝:提供时跳过 loadConfig(调用方自管配置来源) */
-    config?: LoadedConfig;
-    /** loadConfig 其余注入缝(fs/homedir/platform;测试 hermetic 用) */
-    loadOptions?: Omit<LoadConfigOptions, 'cwd' | 'env'>;
-    /** fallback 链最终命中通报(session 装配据此合成 cost.provider.switched) */
-    onProviderSelected?: (selection: FallbackSelection) => void;
-}
-/** `assembleManagedModel` 的产物:fallback 链 client、解析出的模型及装配所用 registry / 配置 / 诊断 */
-interface AssembledManagedModel {
-    client: ModelClient;
-    model: ResolvedModel;
-    /** provider capability.maxContext(水位分母;能力表缺省时不落) */
-    contextWindowTokens?: number;
-    /** provider capability.maxOutput(查询环事前钳制 maxTokens 的上界;未实证不落) */
-    maxOutputTokens?: number;
-    /** 装配所用 registry(setModel 别名热切换与后续解析复用同一 config) */
-    registry: ProviderRegistry;
-    /** 五层合并产物(permissions/hooks 段的唯一事实源) */
-    loaded: LoadedConfig;
-    /** 配置装载诊断(结构化;呈现与否由调用方决定) */
-    configDiagnostics: ConfigDiagnostic[];
-}
-/**
- * registry + 别名 → fallback 链 client 与解析结果(setModel 热切换复用)。
- * 链装配由 @tansr/providers buildAliasClient 单源承载;本函数保留 SDK 专属职责:错误包装
- * (TansrSdkError `assembly_failed`)与 ResolvedModel / contextWindowTokens 投影。
- */
-declare function buildClientFromRegistry(registry: ProviderRegistry, aliasOrRef: string, onProviderSelected?: (selection: FallbackSelection) => void, modelRole?: ModelRole): {
-    client: ModelClient;
-    model: ResolvedModel;
-    contextWindowTokens?: number;
-    maxOutputTokens?: number;
-};
-/** 五层配置(或注入 config)→ registry → 别名 client(托管档一站式) */
-declare function assembleManagedModel(options?: AssembleManagedModelOptions): Promise<AssembledManagedModel>;
-/**
- * FallbackSelection → cost.provider.switched 事件体。构造逻辑住 @tansr/providers providerSwitchedEventBody
- * (cli / sdk 双端单源);保留原函数名维持 SDK 消费面不变。
- */
-declare function providerSwitchedBody(selection: FallbackSelection): EventBody | null;
-/** `createSession` / `query` 的权限选项:模式、附加规则与询问回调(缺省全部沿五层配置 / fail-closed) */
-interface PermissionOptions {
-    /**
-     * 权限模式;缺省取五层配置 defaultMode(注入档缺省 'default')。令牌档装配了裁决人时模式由 kernel
-     * `modeUnderAdjudicator` 推导。与本位同现:显式 `adjudication` 选项 × mode → fail-fast invalid_options
-     * (真矛盾);缺省注入的 bundle 裁决人 × mode → 不装裁决人、按本位自管模式 + 通报
-     * `adjudicator_skipped_by_mode`(兼容旧版输入);要静默自管请传 `adjudication: { enabled: false }`。
-     */
-    mode?: PermissionMode;
-    /** 附加规则:并入 user 层,与配置规则按「最严格者胜」合并 */
-    rules?: PermissionRules;
-    /**
-     * 权限询问回调(SDK 使用方自己实现交互面);缺省无 → 调度器把 ask
-     * 降级为 deny(fail-closed,与 serve 同策略),tool.permission.decided
-     * (source='policy')事件可观测。
-     */
-    askUser?: AskUserCallback;
-}
-/**
- * `assembleTooling` 的裁决人材料——决定权限模式所需的事实(姿态 × 资格档)随分类器配置一并传入,
- * 模式推导住 kernel `modeUnderAdjudicator`(sdk / serve 同源)。
- * 形状 = `AssembledBundleAdjudicator` 的 `{ config → classifier, posture, tier }` 三件。
- */
-interface AssembleToolingAdjudication {
-    /** kernel 分类器配置(assembleBundleAdjudicator 产物,治理旋钮已叠加) */
-    classifier: PermissionClassifierConfig;
-    /** 生效姿态(bundle escalation.mode:'reject' 覆写后) */
-    posture: AdjudicationPosture;
-    /** 生效资格档(bundle tier ?? 'none';none = 裁决人对 safe 零软化权) */
-    tier: EffectiveQualificationTier;
-    /**
-     * 开发者是否**显式**给了 `adjudication` 选项(`PreparedAdjudication.explicit`)。与 `permission.mode`
-     * 同现时:显式 → 真矛盾 fail-fast;缺省注入(令牌档 bundle 裁决人恒在 = 平台底档)→ 不装裁决人、
-     * 模式按 `permission.mode` 自管 + 通报 `adjudicator_skipped_by_mode`——使 `createSession({ token,
-     * permission: { mode } })` 这类旧版合法输入不因裁决人引入而变为 throw。
-     */
-    explicit: boolean;
-}
-/** `assembleTooling` 的选项:cwd / 会话归属 / 配置 + 工具、能力位、skills、MCP、权限与裁决人材料 */
-interface AssembleToolingOptions {
-    /** 私有所有权移交：query在回滚开始接管资源及统一观察预算；session保留缺省回滚。 */
-    onRollback?: (resources: OwnedResources, cause: unknown) => never;
-    /** 权限规则路径锚定与工具执行 cwd(两者必须一致) */
-    cwd: string;
-    /** hooks 引擎的会话归属 */
+type Wiring = Pick<MemoryExtractionManagerOptions, 'tools' | 'registry' | 'permissionGate' | 'cwd' | 'budget' | 'requestMeasurement' | 'onDecision' | 'writePlanePreflight'> & {
     sessionId: string;
-    /** 五层配置(permissions/hooks 段来源);注入档无配置为 null(hooks 不装) */
-    loaded: LoadedConfig | null;
-    /** 三环工具入口(内置 / 自定义 / 平台;缺席 = 装配能力位放行的全部内置工具) */
-    tools?: SdkToolsOptions;
-    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
-    capabilities?: AppCapabilities;
-    /** 系统工具的平台提供方材料(令牌档由 createSession/query 注入,其余档恒缺席) */
-    platformContext?: PlatformToolContext;
-    /** skills 注入(受 skills 能力位——位关而材料在场 fail-fast) */
-    skills?: SdkSkillsOptions;
-    /** MCP 外接(host 实例 = 应用级共享,选项对象 = 会话级临时 host) */
-    mcp?: McpSessionOption;
-    /** AskUser 工具交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
-    promptChannel?: PromptChannel;
-    permission?: PermissionOptions;
-    /**
-     * 项目层 hooks 信任门(托管档)。缺席 / false = 工作区 `.tansr/settings.json` 与 `settings.local.json`
-     * 声明的 command / http hooks 不启用、零执行(user 层 / managed 层 hooks 照常);true = 宿主代表用户为该
-     * 工作区授信,项目层 hooks 照跑。SDK 不持久化信任、不读取命令行工具的工作区信任记录——授信事实由宿主
-     * 自行掌握并逐次传入。门住的项目层 hooks 在场时经 `warn` 通报一次 `project_hooks_untrusted`(sdk 源,
-     * `detail.registered` = 各项目层被门住的条目数)。注入档(loaded 为 null)无 hooks,本项无效。
-     */
-    trustProjectHooks?: boolean;
-    /**
-     * 权限引擎 Shell 命令词法方言(kernel `HostShell`:'posix' | 'powershell')。缺席随平台(kernel
-     * `detectHostShell()`,与内置 Shell 工具实际派生的 shell 一致);显式值供测试或跨平台装配演练——与真实
-     * 执行 shell 错配会让命令词法守卫与执行环境脱节,生产宿主不应设置。
-     */
-    hostShell?: HostShell;
-    /**
-     * 裁决人:kernel 分类器配置 + 生效姿态 + 生效资格档(assembleBundleAdjudicator 产物三件,治理旋钮已叠加)。
-     * 在场即 PermissionEngine({ mode: modeUnderAdjudicator({ posture, tier }), classifier })——模式由 kernel
-     * 单点推导(无人环姿态 × tier none 不切 auto,维持 default;其余 auto):「本应 ask」的调用经裁决人终裁
-     * (判危险按 rejectEffect 落 ask/deny,判安全且资格半径覆盖 → allow);与 `permission.mode` 同现 fail-fast。
-     * 缺席 = 现状(无分类器路径,模式沿 permission.mode / 配置缺省)。
-     */
-    adjudication?: AssembleToolingAdjudication;
-    /**
-     * 装配层合成事件出口(hook 可观测事件 / todo 台账变更)。createSession
-     * 接会话队列(重打包络入流);单轮 query 托管档省略——合成事件丢弃,
-     * gate 决策语义不受影响(hooks 仍参与决策,仅损失 hook.* 可观测事件)。
-     */
-    emit?: (body: EventBody, source: string) => void;
-    /** 告警通道(createSession 注入;装配期非致命提示如 `tools_platform_deprecated` 经此出;缺席静默) */
-    warn?: (warning: SdkWarning) => void;
-    /**
-     * 每次经门终局的审计记录出口(kernel 执行器 `onDecision` 缝;`ToolDecisionRecord` 与 cli `decisions.jsonl`
-     * 行同形,含**机器放行** classifier / mode)。缺省实现:`source === 'classifier'` 的记录经 `warn` 通报
-     * `permission_decided`(平台源;令牌档无本地盘,事件流已由 kernel 门面 `decided{allow}` 帧覆盖,本缝是
-     * 开发者审计半边);传自己的写入器即接管;传 `() => {}` 即静默。
-     */
-    onDecision?: (record: ToolDecisionRecord) => void;
-    onFilesTouched?: ConstructorParameters<typeof DispatchingToolExecutor>[0]['onFilesTouched'];
-    /**
-     * 出网客户端(三层 SSRF 防护 × 代理复合)——WebFetch / Http 与托管档 hooks http 执行体同经此出网。
-     * 缺省进程级共享实例(sdkEgressClient);宿主 / 测试可注入。
-     */
-    egress?: EgressClient;
-    /**
-     * Read 工具图片分支的模型能力谓词。createSession / query 以会话**当前**模型的 imageInputMode 绑 getter
-     * (setModel 热切换即时生效);缺席 = 未接线 = 图片径 fail-closed 恒拒并如实说明未接线。
-     */
-    imageInput?: () => InputModalityMode | undefined;
-    /** 受信外置证据reader，仅验证原Read结果，不授予文件权限。 */
-    spillReader?: () => SpillReader | undefined;
+    modelTier: () => MemoryForkModelTier;
+    system: () => IRSystemSegment[];
+    emit: (body: EventBody) => void;
+    warn: (warning: SdkWarning) => void;
+    recall?: MemoryRecallLifecycle;
+    restored: boolean;
+    cancelled: () => boolean;
+};
+/** Internal adapter only: all scheduling, fork caps, tools and accounting remain in kernel. */
+declare class SessionMemoryMaintenance {
+    #private;
+    readonly options: SessionMemoryMaintenanceOptions;
+    readonly wiring: Wiring;
+    constructor(options: SessionMemoryMaintenanceOptions, wiring: Wiring);
+    start(): void;
+    beginTurn(): void;
+    endTurn(history: readonly IRMessage[], toolNames: readonly string[], aborted: boolean): void;
+    mainWrite(): void;
+    compaction(summary: string): void;
+    noteBalanceLow(): void;
+    abort(): void;
+    suspend(code?: string): void;
+    stop(cancelled: boolean): void;
+    close(): Promise<void>;
 }
-/** `assembleTooling` 的产物:执行器、工具定义 / 注册表、权限门、装配层 system 段与 cwd 重绑能力 */
-interface AssembledTooling {
-    executor: ToolExecutor;
-    /** 模型可见工具定义(与 executor 的 registry 名字集合恒一致) */
-    toolDefs: IRToolDef[];
-    /** 工具注册表(与 toolDefs 名字集合恒一致;Task 子代理附着面) */
-    registry: ToolRegistry;
-    /** 权限门(Task 子代理沿用同实例) */
-    permissionGate: PermissionGate;
-    /** 装配层合成 system 段(guide 等;调用方追加到用户 system 尾部) */
-    systemSegments: IRSystemSegment[];
-    /** 生效能力位(agent 位等后续装配消费) */
-    capabilities: AppCapabilities;
-    /** 会话收口回调(会话级临时 MCP host 的 dispose;应用级 host 恒缺席) */
-    onEnded?: () => Promise<void>;
-    /** 内部所有权载体，会话与单轮 query 装配共享同一真实在飞清理。 */
-    ownedResources?: OwnedResources;
-    /**
-     * Task 子代理 McpDiscover 换装工厂(MCP 懒目录非空时在场;与 cli 同形)。调用方接进 attachSdkTaskTool 的
-     * `mcpDiscover`:子代理生效集含 McpDiscover 时派生期换装为绑定子视图的实例(展开只写子代理自己的工具面);
-     * 缺席 = kernel 防御性摘除(子代理无 MCP 展开面)。
-     */
-    mcpDiscover?: (toolset: McpToolset) => Tool;
-    /**
-     * 按新 cwd 重建 cwd 锚定的三件——PreToolUse HookEngine(command 执行体 cwd 与载荷 cwd)、权限门
-     * (规则路径锚定 / 工作区快路径)、执行器(kernel withCwd 派生:registry / fileReadState / searchAggregator
-     * 共享)。权限引擎实例复用(会话缓存 / 分类器熔断与预算 / 已装载策略束跨切换存续;规则编译按 cwd 键缓存
-     * 无陈旧面)。返回新实例,既有实例零改动;调用方(AgentSession.setCwd)在空闲期替换持有引用。
-     * 多次调用自最近一次派生。
-     */
-    rebindCwd: (cwd: string) => {
-        executor: DispatchingToolExecutor;
-        permissionGate: PermissionGate;
-    };
+
+/** 新一轮用户图文输入的类型和校验。 */
+
+/** 可提交到新一轮会话的文本或内嵌 Base64 图片块。 */
+type SessionUserBlock = Extract<IRBlock, {
+    t: 'text' | 'image';
+}>;
+/** 图文提交结果；started 表示新轮已启动，rejected 表示未接收并说明原因。 */
+type SendBlocksResult = {
+    status: 'started';
+} | {
+    status: 'rejected';
+    reason: 'turn_running' | 'operation_running' | 'empty_input' | 'invalid_blocks' | 'invalid_image' | 'image_too_large' | 'context_budget_exceeded';
+};
+
+/** 起轮前业务按轮授权被拒(取消授权或预检超限)的结构化异常,由会话起轮准备流程转为受控重放终态。 */
+declare class TurnAuthorizationDeniedError extends Error {
+    readonly controlState: 'turn_not_authorized' | 'usage_limit_reached';
+    readonly dimension: 'input' | 'output' | 'authorization';
+    readonly reason: string | undefined;
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly consumed: {
+        readonly inTokens: number;
+        readonly outTokens: number;
+    } | undefined;
+    readonly limits: {
+        readonly input: number | null;
+        readonly output: number | null;
+    } | undefined;
+    readonly remaining: {
+        readonly inTokens: number | null;
+        readonly outTokens: number | null;
+    } | undefined;
+    readonly unblockAction: string;
+    constructor(message: string, options?: {
+        controlState?: 'turn_not_authorized' | 'usage_limit_reached';
+        dimension?: 'input' | 'output' | 'authorization';
+        reason?: string;
+        turnId?: string;
+        grantId?: string;
+        consumed?: {
+            readonly inTokens: number;
+            readonly outTokens: number;
+        };
+        limits?: {
+            readonly input: number | null;
+            readonly output: number | null;
+        };
+        remaining?: {
+            readonly inTokens: number | null;
+            readonly outTokens: number | null;
+        };
+        unblockAction?: string;
+        cause?: unknown;
+    });
+    toDetail(): Record<string, unknown>;
 }
 /**
- * 工装一站式:权限引擎(五层规则 + options 附加规则)→ hooks(PreToolUse
- * 参与 gate)→ 工具集(能力位裁剪 + skills 装配)→ 权限门 → 调度执行器。
- * askUser 缺省缺席 → 调度器把 ask 降级 deny(fail-closed)。skills 装配
- * 含目录发现,故本函数异步。
+ * `prepareApplicationPromptTurn` 的输入:先异步预检(`prepare`,如按轮授权与刷新应用提示词)、成功后再以选定的
+ * system 段起真正的一轮(`start`);预检失败按 `errorMessage` 出 turn.error 并保留既有历史。
  */
-declare function assembleTooling(options: AssembleToolingOptions): Promise<AssembledTooling>;
+interface ApplicationPromptTurnOptions {
+    sessionId: string;
+    /** 可选指定本轮 turnId(缺省 randomUUID) */
+    turnId?: string;
+    /** 预检失败时原样保留的既有历史；本轮尚未送往模型的输入不记入。 */
+    history: readonly IRMessage[];
+    prepare: (signal: AbortSignal) => Promise<IRSystemSegment[]>;
+    /** 每轮最多调用一次；此后工具循环始终消费该轮选定的 system。 */
+    start: (system: IRSystemSegment[]) => QueryHandle;
+    errorMessage?: (error: unknown) => string;
+    errorScope?: string;
+    /** 预检绝对上限，缺省30秒；即使自定义fetch忽略取消，也能收束本轮。 */
+    prepareTimeoutMs?: number;
+}
+/**
+ * 把「异步预检 → 起轮」包成一个同步返回的 QueryHandle:预检期间的排队输入 / 取消原样接管,
+ * 预检超时(缺省 30 秒)或失败以 turn.started → turn.error → turn.aborted 收束本轮,恒不悬挂。
+ */
+declare function prepareApplicationPromptTurn(options: ApplicationPromptTurnOptions): QueryHandle;
 
 /**
  * 分类器协议表面:`coding` = 编码代理协议(CLI 各入口;本文件的指令文本);`app` = 应用表面协议
@@ -25923,248 +25398,6 @@ declare class SdkLifecycleError extends TansrSdkError {
     });
 }
 
-/** Common to both query tiers; these options never trigger tooling assembly. */
-interface QueryLifecycleOptions {
-    /** Default 30 seconds. Bounds cleanup observation, not model execution. */
-    cleanupTimeoutMs?: number;
-    /** Required error channel when AsyncIteratorClose preserves a consumer's own throw. */
-    onLifecycleError?: (error: SdkLifecycleError) => void;
-}
-
-/** 托管/令牌档单轮选项(工具/权限缝与 CreateSessionOptions 同名同义) */
-interface ManagedQueryOptions extends QueryLifecycleOptions {
-    /** 模型别名(main/fast/reasoning/自定义)或 ref(provider/model);缺省 'main' */
-    model?: string;
-    /** 单轮输入(追加在 initialMessages 之后作最后一条 user 消息) */
-    prompt?: string;
-    /** 历史前缀(续跑/恢复);与 prompt 至少给一个非空 */
-    initialMessages?: readonly IRMessage[];
-    /** 业务提示词：平台 fallback 策略下显式值（含 []）覆盖；prepend 策略保留平台段在前。创建时固定。 */
-    system?: IRSystemSegment[];
-    /** 业务段选定后追加的宿主指南，不触发平台默认覆盖；权限与工具指南仍独立装配。 */
-    systemAppend?: IRSystemSegment[];
-    /**
-     * app_user 短期令牌(开发者服务端换发;模型与能力位由 bundle 供给)。亦可传 getter(`() => currentToken`):
-     * 每个平台请求发起时取现值,令牌轮换后长跑 query 自动携新令牌;getter 须回非空字符串。
-     */
-    token?: string | (() => string);
-    /** 平台 API 基址(令牌档必填,如 https://api.example.com) */
-    baseUrl?: string;
-    /**
-     * 平台提示帧承接(S-ARCH;语义同 CreateSessionOptions.onPlatformWarning):
-     * 缺席缺省 console.warn 每码一次,在场即全量接管。
-     */
-    onPlatformWarning?: (warning: PlatformWarning) => void;
-    /** 项目层配置发现起点与工具 cwd;缺省 process.cwd() */
-    cwd?: string;
-    /** 环境变量注入缝;缺省 process.env */
-    env?: Record<string, string | undefined>;
-    /** fetch 注入缝(透传协议适配器) */
-    fetchImpl?: typeof fetch;
-    /** 已装载配置注入缝:提供时跳过 loadConfig */
-    config?: LoadedConfig;
-    /** loadConfig 其余注入缝(fs/homedir/platform;测试 hermetic 用) */
-    loadOptions?: Omit<LoadConfigOptions, 'cwd' | 'env'>;
-    /**
-     * 三环工具入口(S-B3):builtin(环2 内置,词表逐名)/ platform(环3
-     * 平台能力,现只校验位)/ custom(环1 defineTool 产物)。缺席 = 装配
-     * 能力位放行的全部内置工具;`tools: { builtin: [] }` = 零内置。
-     */
-    tools?: SdkToolsOptions;
-    /** 显式技能材料；缺席时不扫描CLI技能目录。与createSession同义。 */
-    skills?: SdkSkillsOptions;
-    /** 显式MCP材料；配置对象为本次自有，McpHost实例为借用。 */
-    mcp?: McpSessionOption;
-    /** SDK装配警告；平台子集仍沿onPlatformWarning旧出口。 */
-    onWarning?: (warning: SdkWarning) => void;
-    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
-    capabilities?: AppCapabilities;
-    /** AskUser 工具交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
-    promptChannel?: PromptChannel;
-    /** 权限模式与确认通道(语义同 CreateSessionOptions.permission) */
-    permission?: PermissionOptions;
-    /** 裁决人(仅令牌档;语义同 CreateSessionOptions.adjudication) */
-    adjudication?: AdjudicationOptions;
-    /** 缺省 8192 */
-    maxTokens?: number;
-    /** 缺省 randomUUID() */
-    sessionId?: string;
-    /** 外部中断信号(全链透传:模型流 / 工具执行 / 压缩均立即响应) */
-    signal?: AbortSignal;
-    /** modelTurns 护栏;缺省 200(托管便捷面失控保护,与 serve 对齐) */
-    maxTurns?: number;
-    /** toolRounds 上限;缺省不设 */
-    maxToolRounds?: number;
-    /** 连续可恢复错误熔断上限;缺省 3(内核缺省) */
-    maxConsecutiveErrors?: number;
-    /**
-     * 上下文压缩:缺省 {}(自动压缩,仅上下文窗口已知时
-     * 生效——阈值代数依赖窗口,与 TUI/serve 同守卫);false 显式禁用。
-     */
-    compaction?: QueryCompactionOptions | false;
-    /** 共用核心请求测量回调；不向远端协议添加诊断字段。 */
-    requestMeasurement?: RequestMeasurementObserver;
-    /** 采样参数直通 */
-    temperature?: number;
-    thinking?: {
-        budget?: number;
-    };
-    stopSequences?: string[];
-}
-/**
- * `query` 的选项:注入档(`RunAgentOptions` + `systemAppend` + 生命周期选项;不接 skills / mcp)
- * 或托管档(`ManagedQueryOptions`,`model` 为别名字符串),以 `client` 在场与否分流。
- */
-type QueryOptions = (RunAgentOptions & Pick<ManagedQueryOptions, 'systemAppend'> & QueryLifecycleOptions & {
-    skills?: never;
-    mcp?: never;
-}) | ManagedQueryOptions;
-/** query 的终值(末尾 turn.completed/turn.aborted 事件之外的结构化结算) */
-interface QueryResult {
-    /** 终态原因(与末尾 turn.* 事件的 reason 一致) */
-    reason: TerminalReason;
-    /** 最后一条 assistant 消息的纯文本拼接(无 assistant 消息时为空串) */
-    finalText: string;
-    /** 最后一条 assistant 消息(中断极早时可能缺失) */
-    finalMessage?: IRMessage;
-    /** 完整消息历史快照(深拷贝;可直接作下次 initialMessages 续跑) */
-    messages: IRMessage[];
-    /** 全轮累计 usage(cost.usage.updated 求和;模型未报 usage 时缺失) */
-    usage?: IRUsage;
-    /** 内核四计数快照 */
-    counters: QueryCounters;
-}
-/** 五路 usage 求和(可选字段任一侧出现即累计;与 cli headless 同口径) */
-declare function accumulateUsage(total: IRUsage | undefined, next: IRUsage): IRUsage;
-/**
- * 单轮查询:事件逐条 yield,终态后 return QueryResult。同步可判的选项错误
- * 在调用点同步抛 TansrSdkError('invalid_options')——不推迟到首次 next()
- * (异步生成器体惰性执行,校验放体内会让编程错误漂移到消费点);托管装配
- * 错误天然异步,在首次 next() 以 TansrSdkError('assembly_failed') reject。
- */
-declare function query(options: QueryOptions): AsyncGenerator<KernelEvent, QueryResult, undefined>;
-
-/** Explicit trusted storage and current-source authorization for automatic memory maintenance.
- * The host owns source identity, write atomicity and uncertain remote outcomes. The session's
- * explicit permission configuration still governs every model tool. No filesystem adapter is added.
- */
-interface SessionMemoryMaintenanceOptions {
-    /** Absolute directory fenced by the shared memory tools. */
-    dir: string;
-    /** Read the host's current authorization. Revocation retires this session's maintenance. */
-    enabled: () => boolean;
-    extraction?: MemoryExtractionHost;
-    consolidation?: MemoryConsolidationHost;
-}
-type Wiring = Pick<MemoryExtractionManagerOptions, 'tools' | 'registry' | 'permissionGate' | 'cwd' | 'budget' | 'requestMeasurement' | 'onDecision' | 'writePlanePreflight'> & {
-    sessionId: string;
-    modelTier: () => MemoryForkModelTier;
-    system: () => IRSystemSegment[];
-    emit: (body: EventBody) => void;
-    warn: (warning: SdkWarning) => void;
-    recall?: MemoryRecallLifecycle;
-    restored: boolean;
-    cancelled: () => boolean;
-};
-/** Internal adapter only: all scheduling, fork caps, tools and accounting remain in kernel. */
-declare class SessionMemoryMaintenance {
-    #private;
-    readonly options: SessionMemoryMaintenanceOptions;
-    readonly wiring: Wiring;
-    constructor(options: SessionMemoryMaintenanceOptions, wiring: Wiring);
-    start(): void;
-    beginTurn(): void;
-    endTurn(history: readonly IRMessage[], toolNames: readonly string[], aborted: boolean): void;
-    mainWrite(): void;
-    compaction(summary: string): void;
-    noteBalanceLow(): void;
-    abort(): void;
-    suspend(code?: string): void;
-    stop(cancelled: boolean): void;
-    close(): Promise<void>;
-}
-
-/** 新一轮用户图文输入的类型和校验。 */
-
-/** 可提交到新一轮会话的文本或内嵌 Base64 图片块。 */
-type SessionUserBlock = Extract<IRBlock, {
-    t: 'text' | 'image';
-}>;
-/** 图文提交结果；started 表示新轮已启动，rejected 表示未接收并说明原因。 */
-type SendBlocksResult = {
-    status: 'started';
-} | {
-    status: 'rejected';
-    reason: 'turn_running' | 'operation_running' | 'empty_input' | 'invalid_blocks' | 'invalid_image' | 'image_too_large' | 'context_budget_exceeded';
-};
-
-/** 起轮前业务按轮授权被拒(取消授权或预检超限)的结构化异常,由会话起轮准备流程转为受控重放终态。 */
-declare class TurnAuthorizationDeniedError extends Error {
-    readonly controlState: 'turn_not_authorized' | 'usage_limit_reached';
-    readonly dimension: 'input' | 'output' | 'authorization';
-    readonly reason: string | undefined;
-    readonly turnId: string | undefined;
-    readonly grantId: string | undefined;
-    readonly consumed: {
-        readonly inTokens: number;
-        readonly outTokens: number;
-    } | undefined;
-    readonly limits: {
-        readonly input: number | null;
-        readonly output: number | null;
-    } | undefined;
-    readonly remaining: {
-        readonly inTokens: number | null;
-        readonly outTokens: number | null;
-    } | undefined;
-    readonly unblockAction: string;
-    constructor(message: string, options?: {
-        controlState?: 'turn_not_authorized' | 'usage_limit_reached';
-        dimension?: 'input' | 'output' | 'authorization';
-        reason?: string;
-        turnId?: string;
-        grantId?: string;
-        consumed?: {
-            readonly inTokens: number;
-            readonly outTokens: number;
-        };
-        limits?: {
-            readonly input: number | null;
-            readonly output: number | null;
-        };
-        remaining?: {
-            readonly inTokens: number | null;
-            readonly outTokens: number | null;
-        };
-        unblockAction?: string;
-        cause?: unknown;
-    });
-    toDetail(): Record<string, unknown>;
-}
-/**
- * `prepareApplicationPromptTurn` 的输入:先异步预检(`prepare`,如按轮授权与刷新应用提示词)、成功后再以选定的
- * system 段起真正的一轮(`start`);预检失败按 `errorMessage` 出 turn.error 并保留既有历史。
- */
-interface ApplicationPromptTurnOptions {
-    sessionId: string;
-    /** 可选指定本轮 turnId(缺省 randomUUID) */
-    turnId?: string;
-    /** 预检失败时原样保留的既有历史；本轮尚未送往模型的输入不记入。 */
-    history: readonly IRMessage[];
-    prepare: (signal: AbortSignal) => Promise<IRSystemSegment[]>;
-    /** 每轮最多调用一次；此后工具循环始终消费该轮选定的 system。 */
-    start: (system: IRSystemSegment[]) => QueryHandle;
-    errorMessage?: (error: unknown) => string;
-    errorScope?: string;
-    /** 预检绝对上限，缺省30秒；即使自定义fetch忽略取消，也能收束本轮。 */
-    prepareTimeoutMs?: number;
-}
-/**
- * 把「异步预检 → 起轮」包成一个同步返回的 QueryHandle:预检期间的排队输入 / 取消原样接管,
- * 预检超时(缺省 30 秒)或失败以 turn.started → turn.error → turn.aborted 收束本轮,恒不悬挂。
- */
-declare function prepareApplicationPromptTurn(options: ApplicationPromptTurnOptions): QueryHandle;
-
 /**
  * 媒体异步任务客户端(四面媒体工具共用):
  * POST {base}/t1/{face}/tasks 提交即返 taskId → GET {base}/t1/{face}/tasks/{id}
@@ -26489,6 +25722,136 @@ declare function createPlatformAudioClient(options: CreatePlatformAudioClientOpt
  * 两方法恒抛 invalid_options 指引改用令牌档。
  */
 declare function createUnavailablePlatformAudioClient(): PlatformAudioClient;
+
+/**
+ * 环2 内置工具词表:前 12 名与 AppCapabilities.tools 的工具位同名;媒体四名
+ * 工具位 = AppCapabilities.platform 同名位。
+ */
+type BuiltinToolName = 'read' | 'write' | 'edit' | 'glob' | 'grep' | 'list' | 'shell' | 'webFetch' | 'webSearch' | 'http' | 'todoWrite' | 'askUser' | PlatformCapabilityName;
+/**
+ * 媒体四名(BuiltinToolName 子集;与 AppCapabilities.platform 同名——webSearch 位仍在能力契约
+ * 但恒不在此词表)。兼作 `tools.platform` 兼容别名词表;speechToText / textToSpeech 为两独立面
+ * (/t1/asr、/t1/tts)。
+ */
+type PlatformCapabilityName = 'imageGen' | 'videoGen' | 'speechToText' | 'textToSpeech';
+/** 三环工具入口(CreateSessionOptions.tools / ManagedQueryOptions.tools) */
+interface SdkToolsOptions {
+    /**
+     * 环2 内置工具选择(词表:read/write/edit/glob/grep/list/shell/webFetch/
+     * webSearch/http/todoWrite/askUser + 媒体四名 imageGen/videoGen/speechToText/
+     * textToSpeech)。缺席 = 装配能力位放行的全部本地内置工具(**媒体四名恒不在缺省
+     * 全集**);空数组 = 零内置(纯自定义工具场景)。显式列出位关工具报可读错。
+     * webSearch 双门:除工具位外还需令牌档材料 + platform.webSearch 位
+     * (后端恒平台通道,SDK 恒不 BYO)——缺席选择时通道不备静默不装,显式选择
+     * 即 fail-fast 分因可读错。媒体四名:工具位 = capabilities.platform.<name>,
+     * 后端恒平台提供方——位关 / 令牌档材料缺席(托管/注入档)显式选择即 fail-fast 可读错。
+     */
+    builtin?: readonly string[];
+    /**
+     * @deprecated 兼容别名:词表 imageGen/videoGen/speechToText/textToSpeech
+     * 与 tools.builtin 同名四值等价——等价并入 builtin 选择集(同名同描述同 schema 同序),
+     * 校验与文案不变(位关恒 fail-fast;材料缺席 fail-fast 指引令牌档)。新写法请用
+     * tools.builtin。webSearch 已并入 tools.builtin,此处显式列出报迁移指引。
+     */
+    platform?: readonly string[];
+    /** 环1 自定义工具(defineTool 产物;kernel Tool 形态直给亦可) */
+    custom?: readonly Tool[];
+}
+/**
+ * 平台通道装配材料(令牌档专属):baseUrl/token 来自会话令牌档,令牌只穿透进
+ * 提供方闭包(恒不进工具定义/toolDefs)。WebSearch 平台后端与媒体四工具平台提供方同一材料闸。
+ * 托管/注入档无平台网关连接,恒缺席。
+ */
+interface PlatformToolContext {
+    baseUrl: string;
+    token: string;
+    /** fetch 注入缝(测试桩网关;缺省全局 fetch) */
+    fetchImpl?: typeof fetch;
+    /**
+     * bundle 授权媒体模型集(媒体池化顺位取用):令牌档装配自
+     * assemblePlatformModel 随取随注——媒体四工具描述自列授权集(顺位第一 =
+     * model 缺省生效模型),集成方零手配。缺席(注入档测试直构等)= 工具描述按
+     * 未知集处理(仍可显式点名)。
+     */
+    platformModels?: AppBundlePlatformModels;
+}
+/** `buildSdkToolSet` 的输入:三环工具选择 + 能力位档 + 各内置工具所需材料(交互通道 / 平台材料 / 出网客户端 …) */
+interface BuildSdkToolSetOptions {
+    /** 三环工具入口;缺席 = 只装能力位放行的内置工具 */
+    tools?: SdkToolsOptions;
+    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
+    capabilities?: AppCapabilities;
+    /** AskUser 交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
+    promptChannel?: PromptChannel;
+    /** TodoWrite 台账;缺省自建(会话级内存态);onChange 由 session 装配注入 */
+    store?: TodoStore;
+    /** 平台通道材料(令牌档注入;缺席 = 显式选择媒体四名即 fail-fast 指引令牌档) */
+    platformContext?: PlatformToolContext;
+    /**
+     * 装配期告警回调(通用告警通道,createSession 注入 `warn`):目前只出
+     * `tools_platform_deprecated`(`tools.platform` 兼容别名弃用提示,每次装配一条,
+     * `detail.names` = 别名里的媒体名)。缺席 = 静默(低阶 runAgent / query 径无通道)。
+     */
+    onWarning?: (warning: SdkWarning) => void;
+    /**
+     * 出网客户端(三层 SSRF × 代理复合;WebFetch / Http 同经此出网)。缺省进程级
+     * 共享实例(sdkEgressClient);宿主 / 测试可注入。
+     */
+    egress?: EgressClient;
+    /**
+     * Http 工具 auth 可引用的环境变量名单(托管档 = 配置段 `http.allowedAuthEnvVars`,
+     * assembleTooling 以 `httpAllowlistForTool(loaded.http)` 展开传入,与 HookEngine
+     * `allowedHeaderEnvVars` 同一键)。缺席 = 不限(令牌 / 注入档无本地配置来源;hard-safety 兜底)。
+     */
+    allowedAuthEnvVars?: readonly string[];
+    /**
+     * Read 图片分支的模型能力谓词(kernel 门 2)。装配层把**当前**会话
+     * 模型的 imageInputMode 以 getter 注入(setModel 热切换即时生效;取值在工具执行时点);
+     * 缺席 = 未接线 = Read 图片径 fail-closed 恒拒并如实说明「capability: unknown」。
+     */
+    imageInput?: () => InputModalityMode | undefined;
+    /** CMO-A15：原会话 spill 的只读身份材料；执行时取值，不扩大 Read 权限。 */
+    spillReader?: () => SpillReader | undefined;
+}
+/** `tools.platform` 兼容别名弃用提示的告警码(source 'sdk',经 onWarning / sdk.notice 回落) */
+declare const TOOLS_PLATFORM_DEPRECATED_CODE = "tools_platform_deprecated";
+/** `buildSdkToolSet` 的产物:kernel 工具注册表 + 送模型的工具定义 + custom 工具 guide 聚合段 */
+interface SdkToolSet {
+    registry: ToolRegistry;
+    toolDefs: IRToolDef[];
+    /** custom 工具 guide 聚合段(无 guide 时 null;调用方追加到 system 尾) */
+    guideSegment: IRSystemSegment | null;
+}
+/** Tool.inputSchema(zod)→ IRToolDef 三字段(剥 $schema 元字段省 token) */
+declare function toToolDef(tool: Tool): IRToolDef;
+/**
+ * builtin 选择集裁剪:显式选择逐名校验(未知名/位关 fail-fast),缺席按
+ * 能力位静默过滤全集。返回按固定装配序排列(去重)。
+ * 媒体四名(D-M4):位 = capabilities.platform.<name>;缺席选择(全集档)恒不装——
+ * 位开亦然(既有 App 不因位开而突然多四个计费工具;工具定义进每次 prompt 有 token 成本)。
+ */
+declare function resolveBuiltinSelection(selection: readonly string[] | undefined, capabilities: AppCapabilities): BuiltinToolName[];
+/**
+ * platform 兼容别名解出(D-M3;校验 + 装配序):未知名/位关恒 fail-fast 可读错(文案逐字沿
+ * 迁移前);返回按 PLATFORM_NAMES 固定序去重的选择集——buildSdkToolSet 将其**等价并入 builtin
+ * 选择集**(同名同描述同 schema 同序同材料闸,A-1),恒不 fail-fast(与 S-WS2 webSearch 迁移
+ * 指引不同:imageGen/videoGen 已随 @tansr/sdk@0.10.0 tools.platform 发布,下一版不应破坏)。
+ */
+declare function resolvePlatformSelection(selection: readonly string[] | undefined, capabilities: AppCapabilities): PlatformCapabilityName[];
+/** guide 段的语义标签(IRSystemSegment.label;skills 索引段同款纪律) */
+declare const TOOL_GUIDE_LABEL = "tool-guides";
+/**
+ * custom 工具 guide 聚合段(「Tool usage guide」;无任何 guide 返回 null,
+ * 空 text 段对部分 provider 非法,与 skills 索引段跳过语义一致)。guide
+ * 文本来自开发者(与 system 选项同权,非终端不受信输入),不做转义。
+ */
+declare function buildToolGuideSegment(custom: readonly Tool[]): IRSystemSegment | null;
+/**
+ * 聚合工具集:三环入口 + 能力位裁剪 → { registry, toolDefs, guideSegment }。
+ * registry(执行面)与 toolDefs(模型可见面)来自同一数组,名字集合恒一致;
+ * custom 同名冲突由 registry 注册 throw 暴露(装配期编程错误)。
+ */
+declare function buildSdkToolSet(options?: BuildSdkToolSetOptions): SdkToolSet;
 
 interface SessionSpillAccess {
     readonly reader: SpillReader;
@@ -27192,6 +26555,9 @@ interface AgentSessionInit {
     /** TUC-04:解析当前平台上行 meta.sessionId(token 档下为平台会话 ULID,缺席回落本地 sessionId)。 */
     getPlatformSessionId?: () => string | undefined;
     isToolReadOnly?: (toolName: string) => boolean | undefined;
+    /** TUC-04 D4:从持久 store 恢复的待重放状态与变更落盘缝。 */
+    initialPendingReplay?: PendingReplayTurn | null;
+    onPendingReplayChanged?: (pending: PendingReplayTurn | null) => void | Promise<void>;
     /**
      * 会话预算闸接线(createSession 由 `budget` 选项装配;缺席 = 不接闸、不建账本):`consume` 旁路记账本会话
      * 全部入流事件(内核事件 + 装配层合成的 cost.usage.updated),`option` 逐轮透传 runQuery.budget。
@@ -27273,7 +26639,7 @@ declare class AgentSession {
      * `{ acknowledgeSideEffects: true }`,否则抛出 `replay_side_effect_confirmation_required`。
      */
     replayPendingTurn(options?: ReplayPendingTurnOptions): Promise<ReplayPendingTurnResult>;
-    /** 丢弃当前待重放受控轮(不重放,清空 pendingReplay)。 */
+    /** 丢弃当前待重放受控轮(不重放,清空 pendingReplay 并同步清空已挂载 SessionView)。 */
     discardPendingReplay(): void;
     /**
      * 模型切换(对后续轮生效;运行中轮不受影响):
@@ -27381,6 +26747,654 @@ declare class AgentSession {
      */
     setCwd(dir: string): Promise<SetCwdResult>;
 }
+
+/**
+ * SessionStore 可注入存储接口。
+ *
+ * 定位:SDK 会话存储的**唯一承诺面**(kernel journal 原语恒不经
+ * SDK 出口导出,FileSessionStore 只作内部消费)。「存哪」被本接口抽象掉——
+ * 本地文件(createFileSessionStore)、开发者自建 DB、平台托管(后续)
+ * 三态同形,createSession 的 resume/store 双字段恒不随存储后端变化。
+ *
+ * 概念收敛:对外「会话」= AgentSession 逻辑会话,一个
+ * sessionId 一段历史;存储内部的卷/纪元轮换是实现细节,list 面恒按逻辑
+ * 会话呈现。
+ */
+
+/** 会话存储登记行(元数据半边;内容经 get 另取,list 恒不携内容) */
+interface SessionRecordMeta {
+    /** 逻辑会话 id(= AgentSession.sessionId;缺省 UUID 形制,可显式供给) */
+    sessionId: string;
+    /** ISO-8601 创建时间 */
+    createdAt: string;
+    /** ISO-8601 最近提交时间(list 排序锚) */
+    updatedAt: string;
+    /** 会话标题(缺省 = 首条用户输入截断;可显式供给) */
+    title?: string;
+    /**
+     * 平台会话 id(ULID 26 位 Crockford):令牌档 createSession
+     * per-AgentSession 铸造并经 twp meta.sessionId 出线,ULID↔内核 UUID 映射
+     * 落在此键——平台侧会话行(归因/续租/亲和)与本地记录互认的桥。
+     * resume 径**沿用**此键——缓存键/粘性/归因跨 resume 延续;旧记录无键时 resume 铸新并补录。
+     */
+    platformSessionId?: string;
+    /** 开发者自留元数据域(SDK 恒不消费其内容) */
+    meta?: Record<string, unknown>;
+    /**
+     * 会话**当前**工作目录(meta.json `cwd`):建档写入 createSession 的会话 cwd(server 份
+     * AgentStoredSessionMeta.cwd 同笔),setCwd 切换后经 recordCwdChange 改写为新值;
+     * resume 对账锚。旧记录亦有本键(值为当时进程 cwd)。
+     */
+    cwd?: string;
+    /**
+     * cwd 中途切换史(meta.json `cwdHistory`,原文 JSON 扩展键,platformSessionId 同法):
+     * 按切换序追加,`cwdHistory[0].from` 即创建期 cwd。未切换过的会话无本键。
+     */
+    cwdHistory?: readonly SessionCwdChange[];
+    /**
+     * 本会话由哪个会话的哪份快照 fork 而来(store.fork 建档时记入
+     * meta.json `forkedFrom`,kernel SessionMetaSchema 可选位;createFileSessionStore 读出)。
+     * 直建 / resume / 五方法回落径 fork 出的会话缺席。列举面据此呈现血缘;SDK 恒不据此改行为。
+     */
+    forkedFrom?: {
+        sessionId: string;
+        checkpointId: string;
+    };
+    /**
+     * 受控待重放状态(TUC-04 D4):当某轮因取消授权或输入/输出达限被即时截止(`replay_required`),
+     * 经 `recordPendingReplay` 随会话元数据持久化;重放/丢弃/新轮完成时清空。
+     */
+    pendingReplay?: PendingReplayTurn;
+}
+/** 一次 cwd 切换记录(SessionStore.recordCwdChange 入参 / meta.cwdHistory 元素同形) */
+interface SessionCwdChange {
+    /** ISO-8601 切换时刻 */
+    at: string;
+    /** 切换前 cwd(绝对路径) */
+    from: string;
+    /** 切换后 cwd(绝对路径;切换后 meta.cwd 同值) */
+    to: string;
+}
+/** create 登记参数(sessionId 缺省由 store 铸造 UUID) */
+interface SessionStoreCreateInit {
+    sessionId?: string;
+    title?: string;
+    /**
+     * 平台会话 ULID(令牌档装配注入;重复登记时以新值对账更新——resume 恒沿用已存值,
+     * 故在场值只会是同值或旧记录无键的首次补录)
+     */
+    platformSessionId?: string;
+    meta?: Record<string, unknown>;
+    /**
+     * 会话工作目录(server 份 create init.cwd 同笔):首次建档写入 meta.cwd;缺席沿
+     * process.cwd() 旧值;既有记录恒不改写(创建期事实,切换走 recordCwdChange)。
+     */
+    cwd?: string;
+}
+/** commit 附带信息(与 CreateSessionOptions.onHistoryCommit 的 meta 同形) */
+interface SessionStoreCommitMeta {
+    /**
+     * SDK 生成的不透明附件准入状态。声明 attachmentCheckpoints 的 Store 须与
+     * history 同次保存并原样读回；不得解析、构造或接受客户端 metadata 替代此值。
+     */
+    readonly attachmentCheckpoint?: unknown;
+    /**
+     * true = 历史前缀被就地改写(session.compacted 压缩折叠 /
+     * session.microcompacted 存根化),已存内容不再与之对齐——实现方不得按
+     * 长度增量追加,须整卷轮换(demo persistence 先例)。
+     */
+    readonly rewritten: boolean;
+    /**
+     * 改写原因(compaction = 压缩折叠 / clear = 清空 / restore = 自快照
+     * 恢复);缺席 = 非改写,或改写仅来自存根化。实现方只需消费 rewritten,本位为
+     * 可解释性/审计用(如 cli 卷首 compact_boundary.trigger 同义)。
+     */
+    readonly reason?: 'compaction' | 'clear' | 'restore';
+}
+/** get 终值(meta + 完整历史;resume 径另过配对治理,见 session.ts) */
+interface SessionRecord {
+    meta: SessionRecordMeta;
+    messages: IRMessage[];
+    /** 与本次 messages 同次保存的不透明附件准入状态；只原样返回 SDK 曾提交的值。 */
+    readonly attachmentCheckpoint?: unknown;
+    /** Store 实际修复了本次历史时设为 true；SDK 将失效引用并保留累计准入预算。 */
+    readonly attachmentReferencesInvalidated?: boolean;
+}
+/** store.fork 输入(AgentSession.fork / createSession({ fork }) 经此落新会话记录) */
+interface SessionStoreForkInput {
+    /** 源会话 id(= checkpoint.sessionId;源会话记录恒不改) */
+    sourceSessionId: string;
+    /** 作为新会话初始历史的快照(逻辑形,image 已内联;CheckpointStore.get 产物) */
+    checkpoint: Checkpoint;
+    /** 新会话 id;缺省由 store 铸造 UUID */
+    newSessionId?: string;
+    /** 新会话工作目录(记入 meta;缺省沿源会话 = AgentSession 当前 cwd) */
+    cwd: string;
+    /** 新会话标题(缺省与 create 同律:首条用户输入截断) */
+    title?: string;
+}
+/**
+ * 会话存储接口(五方法为承诺面,其余成员纯加法可选)。实现纪律:
+ * - commit 的 rewritten=true 须整卷轮换(语义见 SessionStoreCommitMeta);
+ * - 存储损坏恒结构化报错(throw),恒不静默返回残缺历史(改坏存储文件须报错不静默);
+ * - list 恒不携消息内容(枚举是元数据面);
+ * - create 幂等(同 sessionId 重复登记返回既有记录,platformSessionId
+ *   以新值对账更新——resume 后的 AgentSession **沿用**记录已存
+ *   平台 ULID,本对账写只在旧记录无键时补录新铸值)。
+ */
+interface SessionStore {
+    /**
+     * 可选：承诺 attachmentCheckpoint 与历史原子保存、按会话域原样恢复。
+     * 不支持时省略；原五方法 Store 继续保持原行为，不得伪造缺失状态。
+     */
+    readonly attachmentCheckpoints?: true;
+    /** 建会话(登记 meta;id 由 store 铸造或调用方供给;幂等) */
+    create(init: SessionStoreCreateInit): Promise<SessionRecordMeta>;
+    /** 取单会话(meta + 完整历史;不存在返回 null;损坏结构化 throw) */
+    get(sessionId: string): Promise<SessionRecord | null>;
+    /** 列会话(按 updatedAt 倒序;恒无内容) */
+    list(filter?: {
+        limit?: number;
+    }): Promise<SessionRecordMeta[]>;
+    /** 轮末提交(对接 onHistoryCommit;rewritten=true 须整卷轮换) */
+    commit(sessionId: string, history: readonly IRMessage[], meta: SessionStoreCommitMeta): Promise<void>;
+    /** 删除/归档(FileSessionStore = 目录删除;平台实现 = 归档语义) */
+    delete(sessionId: string): Promise<void>;
+    /**
+     * 可选:历史分页读——消息索引口径(offset = IRMessage[]
+     * 下标,limit = 至少返回的消息数),不暴露段/游标。实现纪律:
+     * - 返回切片恒**配对完整**:start 向前对齐到 ≤ offset 的干净边界(结果 `offset`
+     *   如实回填对齐后的起点),end 向后对齐到 ≥ offset+limit 的干净边界(limit 是
+     *   下限,为凑齐工具轮可多返回);`total` 为该会话全量消息数;
+     * - 会话不存在返回 null;存储损坏结构化 throw(与 get 同律);
+     * - `limit: 0` 合法 = 只取 total(实现应避免为此全量装载);
+     * - createFileSessionStore 以段清单跳读实现(readTail,只装尾部所需段);自建 store
+     *   不实现即由 readHistoryPage() 回落 `get` 全量切片(五方法承诺不变,本成员纯加法)。
+     * 与 server v2 store 同构双份(server 份多 endUserId 首参)。
+     */
+    getHistoryPage?(sessionId: string, page: {
+        offset: number;
+        limit: number;
+    }): Promise<{
+        messages: IRMessage[];
+        total: number;
+        offset: number;
+        nextOffset: number;
+    } | null>;
+    /**
+     * 可选(同居缺省):store 自带的、与会话同生命周期的快照存储。
+     * createSession 在 `checkpoints.store` / `checkpoints.dir` 皆缺席时取之作为快照
+     * 落点(createFileSessionStore 提供:<sessionDir>/checkpoints,随 delete 一并
+     * 消失);自建 store 不提供即 = 快照未接线(相关方法结构化拒绝,恒不静默)。
+     * 五方法承诺不变(本成员为纯加法)。
+     */
+    readonly checkpoints?: CheckpointStore;
+    /**
+     * 可选:登记一次 cwd 中途切换——实现须把 `meta.cwd` 改写为
+     * `change.to` 并把 change 追加到 `meta.cwdHistory`(切换即刻、与历史提交无关;不改
+     * updatedAt)。会话不存在结构化 throw(session_not_found)。createFileSessionStore 以
+     * meta.json 原文读-改-写实现;自建 store 不实现即 = 切换不落盘(AgentSession.setCwd
+     * 照常成功,仅无持久化记录——五方法承诺不变,本成员纯加法)。
+     * 与 server v2 store 同构双份(server 份多 endUserId 首参)。
+     */
+    recordCwdChange?(sessionId: string, change: SessionCwdChange): Promise<void>;
+    /**
+     * 可选(TUC-04 D4):持久化或清空该会话的受控待重放状态(`meta.pendingReplay`)。
+     * 传 `null` 清空;缺席 = 仅内存持有(五方法承诺不变,本成员纯加法)。
+     * 与 server v2 store 同构双份(server 份多 endUserId 首参)。
+     */
+    recordPendingReplay?(sessionId: string, pending: PendingReplayTurn | null): Promise<void>;
+    /**
+     * 可选:自快照 fork 出新会话记录——源会话恒不改;新会话历史 =
+     * 快照 messages(实现方须配对治理,kernel 原语内置);新会话不被打开(调用方随后 resume)。
+     * createFileSessionStore 经 kernel forkSessionFromCheckpoint 落地(新卷首记录 kind='fork' +
+     * meta.forkedFrom + 附件按 sha 复制);自建 store 不实现即由 AgentSession.fork 回落五方法
+     * (create + commit 全量历史)——功能同在,只无血缘记录(五方法承诺不变,本成员纯加法)。
+     */
+    fork?(input: SessionStoreForkInput): Promise<{
+        sessionId: string;
+    }>;
+    /**
+     * 可选(server 份 `ServeAgentSessionStore.flush` 同笔):等待在飞提交 settle 与冷层上传
+     * 队列排空(进程退出前调用可保证封存段已上传 / 冷清单已提交)。无冷层 = 等在飞 settle 后即 `true`;超时 / 中止
+     * `false`(热层已耐久,只是冷层积压未清)。createFileSessionStore 提供；自建 store 不实现仅表示无全局 flush 能力，
+     * 不表示其 commit 同步。AgentSession.drain 缺省只等本会话真实提交；flushStore:true 才调用借用 store 的全局
+     * flush，调用可能同时等待其他会话。SDK 观察预算包住整个 Promise，不把观察者的取消传给共享 flush。
+     */
+    flush?(options?: {
+        timeoutMs?: number;
+        signal?: AbortSignal;
+    }): Promise<boolean>;
+    /**
+     * 可选(server 份同笔):就绪探针——分层存储热盘触顶(`policy.hotRetention.maxBytes`,已提交
+     * 段逐出后仍越帽)→ `{ ready:false, reason:'store_hot_full' }`,否则 `{ ready:true }`。宿主据此拒新建 / 摘流。
+     * 缺席 = 恒就绪(本成员纯加法)。
+     */
+    readiness?(): {
+        ready: boolean;
+        reason?: string;
+    };
+}
+
+/**
+ * `AgentSession.drain()` 的选项:`timeoutMs` 观察预算(缺省 30 秒;Infinity = 不限)、`signal` 只取消
+ * 观察者不取消共享工作、`flushStore` 是否顺带调用借用 store 的全局 flush、`retryPersistence` 是否
+ * 重试此前失败的持久化提交、`force` 观察预算耗尽后是否强制释放自有资源(见字段说明)。
+ */
+interface SessionDrainOptions {
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    flushStore?: boolean;
+    retryPersistence?: boolean;
+    /**
+     * 已关闭会话的收尾观察在 `timeoutMs` 内未确认(适配器违约:settle 回 pending>0 / 超时,或收尾仍在飞)时,
+     * 强制释放自有资源(会话级 MCP host 等)并以结构化失败(`*_settlement_incomplete` / `*_settlement_forced`)
+     * 交付,再以同一预算等待释放完成。缺省 false = 只观察不强制(既有语义:未确认即不关自有资源)。
+     * 对未关闭的会话无效。
+     */
+    force?: boolean;
+}
+/** 生命周期失败发生的阶段(查询环 / 空闲操作 / 存储提交 / 历史回调 / cwd 提交 / store flush / MCP 关闭 / 装配回滚) */
+type SessionLifecyclePhase = 'query' | 'idle_operation' | 'store_commit' | 'history_callback' | 'cwd_commit' | 'store_flush' | 'mcp_close' | 'assembly_rollback';
+/** 一条生命周期失败事实:操作序号、阶段、稳定码、原始错误与是否已被后续操作修复 */
+interface SessionLifecycleFailure {
+    operationId: number;
+    phase: SessionLifecyclePhase;
+    code: string;
+    cause: unknown;
+    recovered: boolean;
+}
+/**
+ * `drain()` 的结果:终态(`completed` / `failed` / `timeout` / `cancelled`)、是否已关闭、各类在飞计数、
+ * 失败清单(窗口滚动淘汰,`failureCount` 为总数、`omittedFailures` 为被淘汰条数)与清理证据。
+ */
+interface SessionDrainResult {
+    status: 'completed' | 'failed' | 'timeout' | 'cancelled';
+    closed: boolean;
+    pending: {
+        query: number;
+        idleOperations: number;
+        commits: number;
+        cleanup: number;
+        storeFlush: number;
+    };
+    failures: readonly SessionLifecycleFailure[];
+    failureCount: number;
+    omittedFailures: number;
+    cleanupEvidence: readonly {
+        resource: 'mcp';
+        level: 'transport-completion' | 'connector-close-promise';
+    }[];
+}
+/**
+ * 可等待清理完成的句柄(`SdkLifecycleError.cleanup` 携带;`drain()` 等待在飞释放并返回结果;
+ * `force` 语义同 `SessionDrainOptions.force`:收尾观察预算耗尽后强制释放自有资源)
+ */
+interface SdkCleanupHandle {
+    drain(options?: Pick<SessionDrainOptions, 'timeoutMs' | 'signal' | 'force'>): Promise<SessionDrainResult>;
+}
+/** 诊断可滚动淘汰；各阶段未修复失败事实独立保留，不因窗口滚动消失。 */
+declare class LifecycleLedger {
+    #private;
+    operation(): number;
+    fail(operationId: number, phase: SessionLifecyclePhase, cause: unknown, code?: string): void;
+    recover(phase: SessionLifecyclePhase, through?: number): void;
+    get failed(): boolean;
+    omitFailures(count: number): void;
+    snapshot(): Pick<SessionDrainResult, 'failures' | 'failureCount' | 'omittedFailures'>;
+}
+/** 会话与单轮装配复用所有权、真实在飞操作及显式重试边界。 */
+declare class OwnedResources implements SdkCleanupHandle {
+    #private;
+    readonly ledger: LifecycleLedger;
+    add(release: () => Promise<void>, evidence?: () => SessionDrainResult['cleanupEvidence']): void;
+    get pending(): number;
+    get inFlight(): Promise<void> | undefined;
+    get evidence(): SessionDrainResult['cleanupEvidence'];
+    dispose(): Promise<void>;
+    drain(options?: Pick<SessionDrainOptions, 'timeoutMs' | 'signal'>): Promise<SessionDrainResult>;
+    rollback(cause: unknown): Promise<never>;
+}
+
+/**
+ * SDK 托管装配:五层配置 → ProviderRegistry → fallback 链 client,以及「权限引擎 → hooks → 工具集 →
+ * 权限门 → 调度执行器」的工装一站式(assembleTooling,createSession 与托管 query 共用,两处语义恒一致)。
+ *
+ * 全部经 @tansr/kernel 与 @tansr/providers 公共 API 完成,不 import @tansr/cli。客户端形态与 cli 同源:
+ * 链装配由 providers buildAliasClient 单源承载——fallbacksFor(alias) 有序链包 FallbackModelClient,每 entry
+ * 自动套 RetryingModelClient(entry 内先重试,耗尽再切换);链首 client 立即构造(缺 key / 未知 provider
+ * 在装配期结构化抛出,而非首次 stream 的流内错误)。
+ *
+ * 与 cli 的裁剪差异:不含 TANSR_TEST_* 环境变量回退通路——SDK 托管档只认五层配置文件或注入的 config。
+ */
+
+/** 托管档单轮 modelTurns 护栏缺省(失控保护;与 serve 对齐) */
+declare const DEFAULT_MAX_TURNS = 200;
+/** `assembleManagedModel` 的选项:模型别名与配置来源 / 注入缝(全部可选,缺省 = 当前目录五层配置 + 'main') */
+interface AssembleManagedModelOptions {
+    /** 模型别名(main/fast/reasoning/自定义)或 ref(provider/model);缺省 'main' */
+    model?: string;
+    /** 项目层配置发现起点;缺省 process.cwd() */
+    cwd?: string;
+    /** 环境变量注入缝(配置路径变量与 API key 读取共用);缺省 process.env */
+    env?: Record<string, string | undefined>;
+    /** fetch 注入缝(透传协议适配器;测试不发真实请求) */
+    fetchImpl?: typeof fetch;
+    /** 已装载配置注入缝:提供时跳过 loadConfig(调用方自管配置来源) */
+    config?: LoadedConfig;
+    /** loadConfig 其余注入缝(fs/homedir/platform;测试 hermetic 用) */
+    loadOptions?: Omit<LoadConfigOptions, 'cwd' | 'env'>;
+    /** fallback 链最终命中通报(session 装配据此合成 cost.provider.switched) */
+    onProviderSelected?: (selection: FallbackSelection) => void;
+}
+/** `assembleManagedModel` 的产物:fallback 链 client、解析出的模型及装配所用 registry / 配置 / 诊断 */
+interface AssembledManagedModel {
+    client: ModelClient;
+    model: ResolvedModel;
+    /** provider capability.maxContext(水位分母;能力表缺省时不落) */
+    contextWindowTokens?: number;
+    /** provider capability.maxOutput(查询环事前钳制 maxTokens 的上界;未实证不落) */
+    maxOutputTokens?: number;
+    /** 装配所用 registry(setModel 别名热切换与后续解析复用同一 config) */
+    registry: ProviderRegistry;
+    /** 五层合并产物(permissions/hooks 段的唯一事实源) */
+    loaded: LoadedConfig;
+    /** 配置装载诊断(结构化;呈现与否由调用方决定) */
+    configDiagnostics: ConfigDiagnostic[];
+}
+/**
+ * registry + 别名 → fallback 链 client 与解析结果(setModel 热切换复用)。
+ * 链装配由 @tansr/providers buildAliasClient 单源承载;本函数保留 SDK 专属职责:错误包装
+ * (TansrSdkError `assembly_failed`)与 ResolvedModel / contextWindowTokens 投影。
+ */
+declare function buildClientFromRegistry(registry: ProviderRegistry, aliasOrRef: string, onProviderSelected?: (selection: FallbackSelection) => void, modelRole?: ModelRole): {
+    client: ModelClient;
+    model: ResolvedModel;
+    contextWindowTokens?: number;
+    maxOutputTokens?: number;
+};
+/** 五层配置(或注入 config)→ registry → 别名 client(托管档一站式) */
+declare function assembleManagedModel(options?: AssembleManagedModelOptions): Promise<AssembledManagedModel>;
+/**
+ * FallbackSelection → cost.provider.switched 事件体。构造逻辑住 @tansr/providers providerSwitchedEventBody
+ * (cli / sdk 双端单源);保留原函数名维持 SDK 消费面不变。
+ */
+declare function providerSwitchedBody(selection: FallbackSelection): EventBody | null;
+/** `createSession` / `query` 的权限选项:模式、附加规则与询问回调(缺省全部沿五层配置 / fail-closed) */
+interface PermissionOptions {
+    /**
+     * 权限模式;缺省取五层配置 defaultMode(注入档缺省 'default')。令牌档装配了裁决人时模式由 kernel
+     * `modeUnderAdjudicator` 推导。与本位同现:显式 `adjudication` 选项 × mode → fail-fast invalid_options
+     * (真矛盾);缺省注入的 bundle 裁决人 × mode → 不装裁决人、按本位自管模式 + 通报
+     * `adjudicator_skipped_by_mode`(兼容旧版输入);要静默自管请传 `adjudication: { enabled: false }`。
+     */
+    mode?: PermissionMode;
+    /** 附加规则:并入 user 层,与配置规则按「最严格者胜」合并 */
+    rules?: PermissionRules;
+    /**
+     * 权限询问回调(SDK 使用方自己实现交互面);缺省无 → 调度器把 ask
+     * 降级为 deny(fail-closed,与 serve 同策略),tool.permission.decided
+     * (source='policy')事件可观测。
+     */
+    askUser?: AskUserCallback;
+}
+/**
+ * `assembleTooling` 的裁决人材料——决定权限模式所需的事实(姿态 × 资格档)随分类器配置一并传入,
+ * 模式推导住 kernel `modeUnderAdjudicator`(sdk / serve 同源)。
+ * 形状 = `AssembledBundleAdjudicator` 的 `{ config → classifier, posture, tier }` 三件。
+ */
+interface AssembleToolingAdjudication {
+    /** kernel 分类器配置(assembleBundleAdjudicator 产物,治理旋钮已叠加) */
+    classifier: PermissionClassifierConfig;
+    /** 生效姿态(bundle escalation.mode:'reject' 覆写后) */
+    posture: AdjudicationPosture;
+    /** 生效资格档(bundle tier ?? 'none';none = 裁决人对 safe 零软化权) */
+    tier: EffectiveQualificationTier;
+    /**
+     * 开发者是否**显式**给了 `adjudication` 选项(`PreparedAdjudication.explicit`)。与 `permission.mode`
+     * 同现时:显式 → 真矛盾 fail-fast;缺省注入(令牌档 bundle 裁决人恒在 = 平台底档)→ 不装裁决人、
+     * 模式按 `permission.mode` 自管 + 通报 `adjudicator_skipped_by_mode`——使 `createSession({ token,
+     * permission: { mode } })` 这类旧版合法输入不因裁决人引入而变为 throw。
+     */
+    explicit: boolean;
+}
+/** `assembleTooling` 的选项:cwd / 会话归属 / 配置 + 工具、能力位、skills、MCP、权限与裁决人材料 */
+interface AssembleToolingOptions {
+    /** 私有所有权移交：query在回滚开始接管资源及统一观察预算；session保留缺省回滚。 */
+    onRollback?: (resources: OwnedResources, cause: unknown) => never;
+    /** 权限规则路径锚定与工具执行 cwd(两者必须一致) */
+    cwd: string;
+    /** hooks 引擎的会话归属 */
+    sessionId: string;
+    /** 五层配置(permissions/hooks 段来源);注入档无配置为 null(hooks 不装) */
+    loaded: LoadedConfig | null;
+    /** 三环工具入口(内置 / 自定义 / 平台;缺席 = 装配能力位放行的全部内置工具) */
+    tools?: SdkToolsOptions;
+    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
+    capabilities?: AppCapabilities;
+    /** 系统工具的平台提供方材料(令牌档由 createSession/query 注入,其余档恒缺席) */
+    platformContext?: PlatformToolContext;
+    /** skills 注入(受 skills 能力位——位关而材料在场 fail-fast) */
+    skills?: SdkSkillsOptions;
+    /** MCP 外接(host 实例 = 应用级共享,选项对象 = 会话级临时 host) */
+    mcp?: McpSessionOption;
+    /** AskUser 工具交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
+    promptChannel?: PromptChannel;
+    permission?: PermissionOptions;
+    /**
+     * 项目层 hooks 信任门(托管档)。缺席 / false = 工作区 `.tansr/settings.json` 与 `settings.local.json`
+     * 声明的 command / http hooks 不启用、零执行(user 层 / managed 层 hooks 照常);true = 宿主代表用户为该
+     * 工作区授信,项目层 hooks 照跑。SDK 不持久化信任、不读取命令行工具的工作区信任记录——授信事实由宿主
+     * 自行掌握并逐次传入。门住的项目层 hooks 在场时经 `warn` 通报一次 `project_hooks_untrusted`(sdk 源,
+     * `detail.registered` = 各项目层被门住的条目数)。注入档(loaded 为 null)无 hooks,本项无效。
+     */
+    trustProjectHooks?: boolean;
+    /**
+     * 权限引擎 Shell 命令词法方言(kernel `HostShell`:'posix' | 'powershell')。缺席随平台(kernel
+     * `detectHostShell()`,与内置 Shell 工具实际派生的 shell 一致);显式值供测试或跨平台装配演练——与真实
+     * 执行 shell 错配会让命令词法守卫与执行环境脱节,生产宿主不应设置。
+     */
+    hostShell?: HostShell;
+    /**
+     * 裁决人:kernel 分类器配置 + 生效姿态 + 生效资格档(assembleBundleAdjudicator 产物三件,治理旋钮已叠加)。
+     * 在场即 PermissionEngine({ mode: modeUnderAdjudicator({ posture, tier }), classifier })——模式由 kernel
+     * 单点推导(无人环姿态 × tier none 不切 auto,维持 default;其余 auto):「本应 ask」的调用经裁决人终裁
+     * (判危险按 rejectEffect 落 ask/deny,判安全且资格半径覆盖 → allow);与 `permission.mode` 同现 fail-fast。
+     * 缺席 = 现状(无分类器路径,模式沿 permission.mode / 配置缺省)。
+     */
+    adjudication?: AssembleToolingAdjudication;
+    /**
+     * 装配层合成事件出口(hook 可观测事件 / todo 台账变更)。createSession
+     * 接会话队列(重打包络入流);单轮 query 托管档省略——合成事件丢弃,
+     * gate 决策语义不受影响(hooks 仍参与决策,仅损失 hook.* 可观测事件)。
+     */
+    emit?: (body: EventBody, source: string) => void;
+    /** 告警通道(createSession 注入;装配期非致命提示如 `tools_platform_deprecated` 经此出;缺席静默) */
+    warn?: (warning: SdkWarning) => void;
+    /**
+     * 每次经门终局的审计记录出口(kernel 执行器 `onDecision` 缝;`ToolDecisionRecord` 与 cli `decisions.jsonl`
+     * 行同形,含**机器放行** classifier / mode)。缺省实现:`source === 'classifier'` 的记录经 `warn` 通报
+     * `permission_decided`(平台源;令牌档无本地盘,事件流已由 kernel 门面 `decided{allow}` 帧覆盖,本缝是
+     * 开发者审计半边);传自己的写入器即接管;传 `() => {}` 即静默。
+     */
+    onDecision?: (record: ToolDecisionRecord) => void;
+    onFilesTouched?: ConstructorParameters<typeof DispatchingToolExecutor>[0]['onFilesTouched'];
+    /**
+     * 出网客户端(三层 SSRF 防护 × 代理复合)——WebFetch / Http 与托管档 hooks http 执行体同经此出网。
+     * 缺省进程级共享实例(sdkEgressClient);宿主 / 测试可注入。
+     */
+    egress?: EgressClient;
+    /**
+     * Read 工具图片分支的模型能力谓词。createSession / query 以会话**当前**模型的 imageInputMode 绑 getter
+     * (setModel 热切换即时生效);缺席 = 未接线 = 图片径 fail-closed 恒拒并如实说明未接线。
+     */
+    imageInput?: () => InputModalityMode | undefined;
+    /** 受信外置证据reader，仅验证原Read结果，不授予文件权限。 */
+    spillReader?: () => SpillReader | undefined;
+}
+/** `assembleTooling` 的产物:执行器、工具定义 / 注册表、权限门、装配层 system 段与 cwd 重绑能力 */
+interface AssembledTooling {
+    executor: ToolExecutor;
+    /** 模型可见工具定义(与 executor 的 registry 名字集合恒一致) */
+    toolDefs: IRToolDef[];
+    /** 工具注册表(与 toolDefs 名字集合恒一致;Task 子代理附着面) */
+    registry: ToolRegistry;
+    /** 权限门(Task 子代理沿用同实例) */
+    permissionGate: PermissionGate;
+    /** 装配层合成 system 段(guide 等;调用方追加到用户 system 尾部) */
+    systemSegments: IRSystemSegment[];
+    /** 生效能力位(agent 位等后续装配消费) */
+    capabilities: AppCapabilities;
+    /** 会话收口回调(会话级临时 MCP host 的 dispose;应用级 host 恒缺席) */
+    onEnded?: () => Promise<void>;
+    /** 内部所有权载体，会话与单轮 query 装配共享同一真实在飞清理。 */
+    ownedResources?: OwnedResources;
+    /**
+     * Task 子代理 McpDiscover 换装工厂(MCP 懒目录非空时在场;与 cli 同形)。调用方接进 attachSdkTaskTool 的
+     * `mcpDiscover`:子代理生效集含 McpDiscover 时派生期换装为绑定子视图的实例(展开只写子代理自己的工具面);
+     * 缺席 = kernel 防御性摘除(子代理无 MCP 展开面)。
+     */
+    mcpDiscover?: (toolset: McpToolset) => Tool;
+    /**
+     * 按新 cwd 重建 cwd 锚定的三件——PreToolUse HookEngine(command 执行体 cwd 与载荷 cwd)、权限门
+     * (规则路径锚定 / 工作区快路径)、执行器(kernel withCwd 派生:registry / fileReadState / searchAggregator
+     * 共享)。权限引擎实例复用(会话缓存 / 分类器熔断与预算 / 已装载策略束跨切换存续;规则编译按 cwd 键缓存
+     * 无陈旧面)。返回新实例,既有实例零改动;调用方(AgentSession.setCwd)在空闲期替换持有引用。
+     * 多次调用自最近一次派生。
+     */
+    rebindCwd: (cwd: string) => {
+        executor: DispatchingToolExecutor;
+        permissionGate: PermissionGate;
+    };
+}
+/**
+ * 工装一站式:权限引擎(五层规则 + options 附加规则)→ hooks(PreToolUse
+ * 参与 gate)→ 工具集(能力位裁剪 + skills 装配)→ 权限门 → 调度执行器。
+ * askUser 缺省缺席 → 调度器把 ask 降级 deny(fail-closed)。skills 装配
+ * 含目录发现,故本函数异步。
+ */
+declare function assembleTooling(options: AssembleToolingOptions): Promise<AssembledTooling>;
+
+/** Common to both query tiers; these options never trigger tooling assembly. */
+interface QueryLifecycleOptions {
+    /** Default 30 seconds. Bounds cleanup observation, not model execution. */
+    cleanupTimeoutMs?: number;
+    /** Required error channel when AsyncIteratorClose preserves a consumer's own throw. */
+    onLifecycleError?: (error: SdkLifecycleError) => void;
+}
+
+/** 托管/令牌档单轮选项(工具/权限缝与 CreateSessionOptions 同名同义) */
+interface ManagedQueryOptions extends QueryLifecycleOptions {
+    /** 模型别名(main/fast/reasoning/自定义)或 ref(provider/model);缺省 'main' */
+    model?: string;
+    /** 单轮输入(追加在 initialMessages 之后作最后一条 user 消息) */
+    prompt?: string;
+    /** 历史前缀(续跑/恢复);与 prompt 至少给一个非空 */
+    initialMessages?: readonly IRMessage[];
+    /** 业务提示词：平台 fallback 策略下显式值（含 []）覆盖；prepend 策略保留平台段在前。创建时固定。 */
+    system?: IRSystemSegment[];
+    /** 业务段选定后追加的宿主指南，不触发平台默认覆盖；权限与工具指南仍独立装配。 */
+    systemAppend?: IRSystemSegment[];
+    /**
+     * app_user 短期令牌(开发者服务端换发;模型与能力位由 bundle 供给)。亦可传 getter(`() => currentToken`):
+     * 每个平台请求发起时取现值,令牌轮换后长跑 query 自动携新令牌;getter 须回非空字符串。
+     */
+    token?: string | (() => string);
+    /** 平台 API 基址(令牌档必填,如 https://api.example.com) */
+    baseUrl?: string;
+    /**
+     * 平台提示帧承接(S-ARCH;语义同 CreateSessionOptions.onPlatformWarning):
+     * 缺席缺省 console.warn 每码一次,在场即全量接管。
+     */
+    onPlatformWarning?: (warning: PlatformWarning) => void;
+    /** 项目层配置发现起点与工具 cwd;缺省 process.cwd() */
+    cwd?: string;
+    /** 环境变量注入缝;缺省 process.env */
+    env?: Record<string, string | undefined>;
+    /** fetch 注入缝(透传协议适配器) */
+    fetchImpl?: typeof fetch;
+    /** 已装载配置注入缝:提供时跳过 loadConfig */
+    config?: LoadedConfig;
+    /** loadConfig 其余注入缝(fs/homedir/platform;测试 hermetic 用) */
+    loadOptions?: Omit<LoadConfigOptions, 'cwd' | 'env'>;
+    /**
+     * 三环工具入口(S-B3):builtin(环2 内置,词表逐名)/ platform(环3
+     * 平台能力,现只校验位)/ custom(环1 defineTool 产物)。缺席 = 装配
+     * 能力位放行的全部内置工具;`tools: { builtin: [] }` = 零内置。
+     */
+    tools?: SdkToolsOptions;
+    /** 显式技能材料；缺席时不扫描CLI技能目录。与createSession同义。 */
+    skills?: SdkSkillsOptions;
+    /** 显式MCP材料；配置对象为本次自有，McpHost实例为借用。 */
+    mcp?: McpSessionOption;
+    /** SDK装配警告；平台子集仍沿onPlatformWarning旧出口。 */
+    onWarning?: (warning: SdkWarning) => void;
+    /** 能力位档;缺省 DEFAULT_APP_CAPABILITIES(令牌档由 bundle 供给) */
+    capabilities?: AppCapabilities;
+    /** AskUser 工具交互通道;缺省 UnavailableChannel(结构化降级,不挂起) */
+    promptChannel?: PromptChannel;
+    /** 权限模式与确认通道(语义同 CreateSessionOptions.permission) */
+    permission?: PermissionOptions;
+    /** 裁决人(仅令牌档;语义同 CreateSessionOptions.adjudication) */
+    adjudication?: AdjudicationOptions;
+    /** 缺省 8192 */
+    maxTokens?: number;
+    /** 缺省 randomUUID() */
+    sessionId?: string;
+    /** 外部中断信号(全链透传:模型流 / 工具执行 / 压缩均立即响应) */
+    signal?: AbortSignal;
+    /** modelTurns 护栏;缺省 200(托管便捷面失控保护,与 serve 对齐) */
+    maxTurns?: number;
+    /** toolRounds 上限;缺省不设 */
+    maxToolRounds?: number;
+    /** 连续可恢复错误熔断上限;缺省 3(内核缺省) */
+    maxConsecutiveErrors?: number;
+    /**
+     * 上下文压缩:缺省 {}(自动压缩,仅上下文窗口已知时
+     * 生效——阈值代数依赖窗口,与 TUI/serve 同守卫);false 显式禁用。
+     */
+    compaction?: QueryCompactionOptions | false;
+    /** 共用核心请求测量回调；不向远端协议添加诊断字段。 */
+    requestMeasurement?: RequestMeasurementObserver;
+    /** 采样参数直通 */
+    temperature?: number;
+    thinking?: {
+        budget?: number;
+    };
+    stopSequences?: string[];
+}
+/**
+ * `query` 的选项:注入档(`RunAgentOptions` + `systemAppend` + 生命周期选项;不接 skills / mcp)
+ * 或托管档(`ManagedQueryOptions`,`model` 为别名字符串),以 `client` 在场与否分流。
+ */
+type QueryOptions = (RunAgentOptions & Pick<ManagedQueryOptions, 'systemAppend'> & QueryLifecycleOptions & {
+    skills?: never;
+    mcp?: never;
+}) | ManagedQueryOptions;
+/** query 的终值(末尾 turn.completed/turn.aborted 事件之外的结构化结算) */
+interface QueryResult {
+    /** 终态原因(与末尾 turn.* 事件的 reason 一致) */
+    reason: TerminalReason;
+    /** 最后一条 assistant 消息的纯文本拼接(无 assistant 消息时为空串) */
+    finalText: string;
+    /** 最后一条 assistant 消息(中断极早时可能缺失) */
+    finalMessage?: IRMessage;
+    /** 完整消息历史快照(深拷贝;可直接作下次 initialMessages 续跑) */
+    messages: IRMessage[];
+    /** 全轮累计 usage(cost.usage.updated 求和;模型未报 usage 时缺失) */
+    usage?: IRUsage;
+    /** 内核四计数快照 */
+    counters: QueryCounters;
+}
+/** 五路 usage 求和(可选字段任一侧出现即累计;与 cli headless 同口径) */
+declare function accumulateUsage(total: IRUsage | undefined, next: IRUsage): IRUsage;
+/**
+ * 单轮查询:事件逐条 yield,终态后 return QueryResult。同步可判的选项错误
+ * 在调用点同步抛 TansrSdkError('invalid_options')——不推迟到首次 next()
+ * (异步生成器体惰性执行,校验放体内会让编程错误漂移到消费点);托管装配
+ * 错误天然异步,在首次 next() 以 TansrSdkError('assembly_failed') reject。
+ */
+declare function query(options: QueryOptions): AsyncGenerator<KernelEvent, QueryResult, undefined>;
 
 /** 交接简报草稿审阅回调输入。 */
 interface HandoffDraftReviewInput {
@@ -27943,6 +27957,8 @@ declare function setSessionViewDelivery(state: SessionViewReducerState, delivery
  * 原引用跳过)。无思考 part 时恒返回原引用。
  */
 declare function stripThinkingParts(state: SessionViewReducerState): SessionViewReducerState;
+/** 清空视图层的待重放受控投影(无待重放时返回同引用,零多余通知)。 */
+declare function clearSessionViewPendingReplay(state: SessionViewReducerState): SessionViewReducerState;
 /**
  * 泵壳专用:事件源自身故障(自定义 AsyncIterable 抛错)时的终局错误面
  * ——比静默悬挂诚实。AgentSession.events 不抛,本路径只对自定义源可达。
@@ -28002,6 +28018,11 @@ interface SessionView {
      * dispose 后为无害空操作。
      */
     appendUserMessage(text: string): void;
+    /**
+     * 清空当前视图中的待重放受控投影(对应 `session.discardPendingReplay()`;挂载到
+     * `AgentSession` 时由会话自动同步,自建事件源也可显式调用)。dispose 后为无害空操作。
+     */
+    clearPendingReplay(): void;
     /**
      * 动态切换呈现档(块粒度生效:开启中的块按其起始档收尾,新块即用新档)。
      * 切 thinking:'off' 时既有思考 part 一并即刻剔除(视图不变量:off ⇒ 视图
@@ -29944,5 +29965,5 @@ declare function createApplicationPromptRefresher(options: {
  */
 declare function createSession(options?: CreateSessionOptions): Promise<AgentSession>;
 
-export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_NON_RETRYABLE_REASONS, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppEndUserControlPutRequestSchema, AppEndUserControlResponseSchema, AppPlatformSchema, AppQuotaSchema, AppTokenGrantScopeSchema, AppTokenPolicySchema, AppTokenRequestSchema, AppTokenResponseSchema, AppTokenRevokeRequestSchema, AppTokenRevokeResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, TurnAuthorizationDeniedError, TurnIdSchema, UnavailableChannel, UsageControlPolicySchema, UsageDimensionLimitSchema, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isNonRetryableAppTokenReason, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
+export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_NON_RETRYABLE_REASONS, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppEndUserControlPutRequestSchema, AppEndUserControlResponseSchema, AppPlatformSchema, AppQuotaSchema, AppTokenGrantScopeSchema, AppTokenPolicySchema, AppTokenRequestSchema, AppTokenResponseSchema, AppTokenRevokeRequestSchema, AppTokenRevokeResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, TurnAuthorizationDeniedError, TurnIdSchema, UnavailableChannel, UsageControlPolicySchema, UsageDimensionLimitSchema, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, clearSessionViewPendingReplay, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isNonRetryableAppTokenReason, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
 export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppEndUserControlPutRequest, AppEndUserControlResponse, AppPlatform, AppQuota, AppTokenGrantScope, AppTokenPolicy, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, AppTokenRevokeRequest, AppTokenRevokeResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PendingReplayToolExecution, PendingReplayTurn, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, ReplayPendingTurnOptions, ReplayPendingTurnResult, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewPendingReplay, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TurnAuthorizationContext, TurnAuthorizationResult, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageControlPolicy, UsageDimensionLimit, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };

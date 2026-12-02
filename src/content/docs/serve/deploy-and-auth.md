@@ -21,7 +21,7 @@ sources:
   - tansr-cli:doc/90-SDK技术手册.md
   - tansr-cli:packages/server/CHANGELOG.md
   - tansr-cli:CHANGELOG.md
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 `@tansr/serve` 以 npm 包嵌进你的 Node 进程。它负责传输与协议机器（路由、SSE 编帧与重放、三类桥应答、多会话治理、轮末 webhook），**不负责**网关职责——TLS 终结、IP 级限流、WAF、用户登录都归你的边缘与登录态体系。这一篇把生产部署要决定的事按顺序讲一遍。版本基线：`@tansr/serve` 0.15.1 与 `tansr` 命令行 0.10.3（均 2026-10-10 发布，当前 npm `latest`）；标注版本号的段落只对该版本及更高成立。
@@ -58,6 +58,14 @@ v2: {
 JWT、session cookie、OAuth access token、甚至「签发时写一行簿记、校验时查表」都行，引擎一概不知也不管。
 
 appid / appkey 从环境变量读（官方样板用 `TANSR_APP_KEY_ID` / `TANSR_APP_KEY`），恒不入代码、不入日志、不入版本库。泄露即整个应用失守，立刻到控制台轮换。
+
+### 按轮授权钩子 `authorizeTurn`、双通道令牌与停权零重铸（0.18.0 / 0.19.0 起）
+
+如果应用在控制台或管理接口开启了 `tokenPolicy.requireTurnGrant: true`，或你需要在每轮对话前按终端用户的会员权益、余额、配额决定是否放行：
+
+- **原生 `platform.authorizeTurn` 钩子（`@tansr/serve` 0.19.0 起）**：在 `createAgentSessionFactory({ platform: { ..., authorizeTurn } })` 或 `ServeSessionExtras` 中传入 `authorizeTurn(ctx)`（上下文携 `endUserId`、`sessionId`、`platformSessionId`、`turn`、`turnId`、`replayOfTurnId`、`prompts`、`signal`），并可使用导出的 `ServeAuthorizeTurnHook`、`ServeTurnAuthorizationContext`、`ServeTurnAuthorizationResult` 与 `TurnAuthorizationDeniedError`。钩子内部可调用平台 `POST /v1/app-tokens` 为当前轮铸造绑定 `sessionId: platformSessionId` 与 `turnId` 的单轮短票（`scope: 'turn'`，可携 `usageControl`）。
+- **控制面与执行面双通道分离**：装配层自动按路径分离令牌通道——`/t1/config`、`/t1/heartbeat`、`/t1/sessions*` 等非消费控制面请求始终走会话引导票（`scope: 'session'`）与自动续票；`/t1/exchange` 与平台计费工具始终走当前轮短票，轮内多步工具循环复用同票，轮末即刻清除。钩子拒权时零模型出网、历史零污染，会话直接进入 `pendingReplay`，用户恢复资格后经重放入口自动携带 `replayOfTurnId` 重新申请短票。
+- **实时停权零重铸（`@tansr/serve` 0.18.0 起）**：当你通过控制台或 `POST /v1/apps/:id/end-users/:endUserId/control` 停权某用户，或吊销某轮短票后，平台返回 401 且原因属于 `APP_TOKEN_NON_RETRYABLE_REASONS`（`'turn_revoked'` / `'user_not_authorized'`）。此时 `@tansr/serve` 的 `refreshingFetch` 只逐出本地令牌缓存、**绝不自动重铸新票**，防止已停权回合借续票绕过控制；传统会话级 `'expired'` / `'revoked'` 仍保持既有单次重铸兼容。未传 `authorizeTurn` 的既有部署零行为变化。
 
 ## `/v1` 面与 `token`
 

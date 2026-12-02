@@ -22,7 +22,7 @@ sources:
   - tansr-cli:doc/96-Android开发指导书.md
   - tansr-cli:CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 このページには**あなたができること**だけを書きます：トラフィックの行き先を知る、認証情報を正しい場所に置く、データがどこに残るかを知る、ローテーションできるようになる。tansr 内部の防御線（権限エンジン、保護パス、ハードなセキュリティレッドライン、監査チェーン）は各形態のガイドですでに展開されており、ここではあなたの操作に関係する場合にだけ参照します。バージョンの基準：`tansr` CLI 0.10.3、`@tansr/sdk` 0.19.0、`@tansr/serve` 0.15.1（いずれも 2026-10-10 公開）。
@@ -132,13 +132,21 @@ Android / iOS / HarmonyOS SDK は認証情報をキャッシュしません。�
 | PAT | コンソールで新しく 1 つ作成し、このマシンで `tansr init --fresh` を実行して再ログインし、その後コンソールで古い PAT を削除する | PAT は `tansr logout` では決して失効しない——他のデバイスがまだ同じものを使っている可能性がある |
 | このマシンの派生アプリキー | `tansr init` を再実行すればローテーションして期限が延びる（期限が近いとセッション内に「キーの期限が近づいています」の通知が出る）。`tansr logout` はローカルを消去しリモートでの無効化を試みる。デバイスを紛失した場合はコンソールでそのデバイスキーを手動で無効化できる | 各デバイスがそれぞれのキーを持ち（ホスト名 + デバイス id で命名）、互いに置き換わらない |
 | アプリキー appkey | コンソールでローテーション（対応する `POST /v1/apps/:id/rotate`）。サーバー側の環境変数を更新してプロセスを再起動する | 最終手段の全断：古い appkey は即座に無効になる |
-| あるエンドユーザーのトークン | コンソールまたは管理 API でエンドユーザー単位に失効（`POST /v1/apps/:id/app-user-revocations`）。そのユーザーの既存トークンは即時すべて拒否される。あなたのシステムでそのユーザーのログイン状態を止めれば自然に供給が止まる（トークンの TTL は 60–86400 秒で、更新は存在しない） | そのユーザーにだけ影響 |
+| あるエンドユーザーのトークン | コンソールまたは管理 API でエンドユーザー単位に失効（`POST /v1/apps/:id/app-user-revocations`）またはリアルタイムに認可・利用枠を制御（`POST /v1/apps/:id/end-users/:endUserId/control`）。既存トークンは即時拒否され、ターン専用トークンは 1 ターン限りで更新不可 | そのユーザーにだけ影響 |
 | アプリ全体 | コンソールでアプリを無効化 | 末端はすべて拒否 |
 | セッションサービス `/v1` Bearer | `TANSR_SERVE_TOKEN` / `--token` を替えて再起動 | `/v1` 面の呼び出し側は同期が必要 |
 | webhook `secret` | 受信側でまず新旧 2 つの値を同時に受け付け、次にセッションサービス側を替え、最後に古い値を撤去する | 期間中の配信ロスはゼロ |
 | あなた自身のログイン token（モバイル） | あなたのログインの仕組みに属する。SDK は 401 時に `authProvider` 経由で最大 2 回再取得し、それでも 401 なら終端状態に入ってあなたの明示的な再接続を待つ | トークンを更新しても 401 なら失効か設定ミスであり、一時的な揺れではない |
 
-プラットフォーム側でトークンの無効を引き起こすコードは 1 つだけです：`unauthorized`（401）。セッションサービスがこれを受け取ると、同じリクエスト内でキャッシュしたトークンを追い出し、再発行し、1 回再送します。端末側の SDK がこれを見たら、上記の 2 回で収束する手順を踏みます。他のコード（403、429、5xx）はいずれもトークンが壊れたことを意味しないので、それを理由に再発行しないでください。
+プラットフォーム側でトークンの無効を引き起こすコードは 1 つだけです：`unauthorized`（401）。通常の期限切れやセッション失効ではセッションサービスがキャッシュを破棄して 1 回だけ再発行しますが、**理由が `turn_revoked` または `user_not_authorized` の場合、SDK と `@tansr/serve` は自動再発行を一切行わず**、`authorization_revoked` でターンを終了します。他のコード（403、429、5xx）はトークン失効を意味しないため再発行しないでください。
+
+### ターン認可（`requireTurnGrant`）と非チャットエンドポイントの適用範囲
+
+アプリで `tokenPolicy.requireTurnGrant: true` またはユーザー単位のリアルタイム制御（`POST /v1/apps/:id/end-users/:endUserId/control`）を有効化している場合：
+
+- **二重チャネル境界**：初期化と読み取り制御面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）は引き続きセッション案内トークン（`scope: 'session'`）を受け付け、ターン専用トークンを消費しません。
+- **課金実行エンドポイントの一律強制**：チャット本体の `POST /t1/exchange` だけでなく、`POST /t1/websearch`、`POST /t1/imagegen`、`POST /t1/transcribe`、`POST /t1/speak`、`POST /t1/operations/*`、`POST /t1/realtime/sessions`、`POST /t1/documents`、`POST /t1/voices`、`POST /t1/music/sources` でも `requireTurnGrant` とユーザー認可・利用上限を一律に強制します。`requireTurnGrant: true` 有効時にセッショントークンのみで呼び出すと `403 turn_not_authorized`（`detail.reason: 'turn_grant_required'`）が返ります。
+- **会話ターンと単独非チャットの違い**：会話ターン（`/t1/exchange`）の途中中断は `msg.retracted` と永続 `pendingReplay` を生成しますが、単独の非チャットエンドポイントは直接 `403 turn_not_authorized` または `429 usage_limit_reached` を返し（会話履歴や `pendingReplay` は作らない）、権限や枠の回復後に呼び出し側が明示的に再実行します。
 
 ## クイック自己チェックリスト
 

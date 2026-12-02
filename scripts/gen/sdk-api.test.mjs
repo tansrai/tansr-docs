@@ -40,9 +40,11 @@ const dts = readFileSync(join(root, 'contract', SOURCE), 'utf8');
  * tansr-cli@93a3e5e6 再 vendor(2026-12-02;sdk 0.24.0 已发)新增 12 值 + 15 类型 = 667,零删除:
  *   - 0.24.0 新增短期令牌按轮授权与用量受控整条重放闭环导出(TurnAuthorizationDeniedError / APP_TOKEN_NON_RETRYABLE_REASONS /
  *     UsageControlPolicy* / PendingReplay* / TurnAuthorization* 等)。
+ * tansr-cli@6c84f5fa 再 vendor(2026-12-02;sdk 0.25.0 已发)新增 1 值 + 0 类型 = 668,零删除:
+ *   - 0.25.0 新增 `clearSessionViewPendingReplay` 导出及 `SessionView.clearPendingReplay` / `SessionStore.recordPendingReplay` / `SessionRecordMeta.pendingReplay`。
  */
-export const EXPECTED_EXPORTS = 667;
-export const EXPECTED_EXPORT_SPLIT = { values: 239, types: 428 };
+export const EXPECTED_EXPORTS = 668;
+export const EXPECTED_EXPORT_SPLIT = { values: 240, types: 428 };
 /** 0.20.0 候选(未发布)新增的 6 个类型导出;与上游 exports.snapshot.json v0.10.3 → HEAD 的 +6 逐名对表 */
 export const UNRELEASED_MODEL_ROLE_TYPES = Object.freeze([
   'AppBundleAdjudicatorPolicies', 'AppBundleModelRole', 'AppBundleModelRoleRevision', 'AppBundleModelRoleSelection', 'AppBundleModelRoles', 'PlatformRoleModel',
@@ -55,13 +57,14 @@ function fm(content) {
   return { fields: lines.slice(1, end), afterLine: lines[end + 1], body: lines.slice(end + 2).join('\n') };
 }
 
-test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 667(值239 · 类型428)', () => {
+test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 668(值240 · 类型428)', () => {
   const c = countExports(dts);
   assert.deepEqual(c, { ...EXPECTED_EXPORT_SPLIT, total: EXPECTED_EXPORTS });
   const valueExports = dts.match(/^export \{ ([^}]+) \};$/m)?.[1].split(',').map((name) => name.trim());
   assert.ok(valueExports?.includes('SESSION_RECOVERY_VERSION'), 'sdk 0.15.0 起导出 SESSION_RECOVERY_VERSION');
   assert.ok(valueExports?.includes('createPlatformNonchatClient') && valueExports.includes('NONCHAT_PROTOCOL'), 'sdk 0.19.0 起导出非聊天操作客户端');
   assert.ok(valueExports?.includes('TurnAuthorizationDeniedError') && valueExports.includes('APP_TOKEN_NON_RETRYABLE_REASONS'), 'sdk 0.24.0 起导出按轮授权拒发异常与停重铸原因常量');
+  assert.ok(valueExports?.includes('clearSessionViewPendingReplay'), 'sdk 0.25.0 起导出 clearSessionViewPendingReplay');
   const typeExports = dts.match(/^export type \{ ([^}]+) \};$/m)?.[1].split(',').map((name) => name.trim());
   assert.ok(typeExports, '须保留独立的类型导出行');
   for (const name of ['AppBundleAdapterDiagnosticStatus', 'AppBundleRequestAdapterDiagnostic', 'AppBundleBillingAdapterDiagnostic', 'AppBundleModelAdapterDiagnostics']) {

@@ -22,7 +22,7 @@ sources:
   - tansr-cli:doc/96-Android开发指导书.md
   - tansr-cli:CHANGELOG.md
   - tansr-api:openapi/openapi.json
-lastVerified: '2026-10-13'
+lastVerified: '2026-12-02'
 ---
 
 This page covers only **what you can do**: know where traffic goes, put credentials in the right place, know where data is kept, and rotate. tansr's internal defenses (permission engine, protected paths, hard security red lines, audit chain) are laid out in the guides for each form; here they are cited only where they touch your own actions. Version baseline: `tansr` CLI 0.10.3, `@tansr/sdk` 0.19.0, `@tansr/serve` 0.15.1 (all released 2026-10-10).
@@ -132,13 +132,21 @@ The Android / iOS / HarmonyOS SDKs cache no credentials; view state is in memory
 | PAT | Create a new one in the console, sign in again locally with `tansr init --fresh`, then delete the old PAT in the console | A PAT is never revoked by `tansr logout` — other devices may still be using the same one |
 | This machine's derived app key | Rerun `tansr init` to rotate and extend (near expiry the session shows a "key about to expire" notice); `tansr logout` clears the local copy and does its best to deactivate it remotely; for a lost device, deactivate its device key manually in the console | Every device holds its own key (named by hostname + device id); they never replace each other |
 | App key appkey | Rotate in the console (`POST /v1/apps/:id/rotate`); update the backend's environment variable and restart the process | Cuts everything off as a last resort: the old appkey is invalidated immediately |
-| One end user's tokens | Revoke per end user in the console or via the management API (`POST /v1/apps/:id/app-user-revocations`); all of that user's existing tokens are rejected at once. Ending their login state in your own system also cuts supply naturally (token TTL 60–86400 s, no renewal) | Affects only that user |
+| One end user's tokens | Revoke per end user in the console or via the management API (`POST /v1/apps/:id/app-user-revocations`), or update real-time authorization and usage controls (`POST /v1/apps/:id/end-users/:endUserId/control`); all of that user's existing tokens are rejected at once. Ending their login state in your own system also cuts supply naturally (session bootstrap token TTL 60–86400 s; per-turn tokens are scoped to one turn with no renewal) | Affects only that user |
 | The whole app | Deactivate the app in the console | Everything downstream is rejected |
 | Session-service `/v1` Bearer | Change `TANSR_SERVE_TOKEN` / `--token` and restart | `/v1` callers must switch at the same time |
 | Webhook `secret` | The receiver accepts both the old and the new value first, then the session-service side is switched, then the old value is retired | Zero lost deliveries in between |
 | Your own login token (mobile) | Belongs to your login system; on 401 the SDK re-fetches through `authProvider` up to 2 times, then enters a terminal state and waits for you to reconnect explicitly | A 401 right after a refresh means revocation or misconfiguration, not jitter |
 
-On the platform side, only one code signals that a token is dead: `unauthorized` (401). When the session service receives it, it evicts the cached token, re-mints and resends once within the same request; a client SDK that sees it runs the 2-attempt convergence described above. Other codes (403, 429, 5xx) do not mean the token is bad — do not re-mint because of them.
+On the platform side, only one code signals that a token is dead: `unauthorized` (401). Distinguish two cases: for ordinary session expiration or revocation, the session service evicts the cached token, re-mints, and resends once within the same request; **when the 401 carries `turn_revoked` or `user_not_authorized` (per-turn revocation or real-time suspension), both the SDK and `@tansr/serve` evict the local cache and never silently re-mint**, ending the turn with `authorization_revoked`. Other codes (403, 429, 5xx) do not mean the token is bad — do not re-mint because of them.
+
+### Per-turn grants (`requireTurnGrant`) and non-chat endpoint enforcement
+
+When an application enables `tokenPolicy.requireTurnGrant: true` in the console or management API, or applies real-time end-user authorization / usage controls (`POST /v1/apps/:id/end-users/:endUserId/control`):
+
+- **Dual-channel boundary**: bootstrap and read-only control-plane endpoints (`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`) continue to accept the session bootstrap token (`scope: 'session'`) so they never consume per-turn grants.
+- **Unified enforcement across billable execution endpoints**: in addition to `POST /t1/exchange`, every billable and resource-creating non-chat endpoint enforces both `requireTurnGrant` and per-user authorization / usage limits — `POST /t1/websearch`, `POST /t1/imagegen`, `POST /t1/transcribe`, `POST /t1/speak`, `POST /t1/operations/*`, `POST /t1/realtime/sessions`, `POST /t1/documents`, `POST /t1/voices`, and `POST /t1/music/sources`. Presenting only a session token when `requireTurnGrant: true` is enabled returns `403 turn_not_authorized` (`detail.reason: 'turn_grant_required'`), closing any unguarded bypass.
+- **Chat vs. standalone non-chat semantics**: mid-turn cutoffs on `/t1/exchange` emit `msg.retracted` and persist `pendingReplay` for whole-turn replay; standalone non-chat endpoints return `403 turn_not_authorized` or `429 usage_limit_reached` directly without creating conversation history or `pendingReplay`, and callers retry explicitly once authorization or quota is restored.
 
 ## Quick self-check
 
