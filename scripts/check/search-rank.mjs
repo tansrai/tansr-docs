@@ -26,7 +26,7 @@ export const EXPECTATIONS = Object.freeze([
   { term: 'TANSR_SERVE_TOKEN', want: ['/serve/env/'], why: '卡面:serve 环境变量整词 → serve 环境变量参考' },
   { term: 'doctor', want: ['/cli/settings-and-doctor/', '/cli/commands/'], why: '卡面:子命令名 → 设置与 doctor 或 CLI 命令参考' },
   { term: 'unauthorized', want: ['/errors/codes/'], why: '守卫:无下划线的码名同样落到错误码参考(元权重而非整词命中在起作用)' },
-  { term: 'webhook', want: ['/serve/v2-and-webhooks/'], why: '守卫:泛词不被查表页分组标题(h2「/v2 轮末 webhook 出站」)抢走' },
+  { term: 'webhook', want: ['/serve/v2-and-webhooks/', '/api/operations/v1appsidbilling-webhooks/post/'], why: '守卫:泛词不被查表页分组标题(h2「/v2 轮末 webhook 出站」)抢走;落在 webhook 专题或计费 webhook 端点页' },
 ]);
 
 /** 本站中文页的 `<html lang>`(pagefind.js 据此选索引) */

@@ -33,8 +33,16 @@ test('error-codes:码数 = vendored 契约条数,锚点 = 码名且唯一', () =
   // 85 → 88:tansr-api@ed26af65(2026-10-05 vendor)新增 operation_input_invalid(400)/ operation_not_configured(503)/
   // upstream_outcome_unknown(502),皆来自 /t1 非对话操作面(tag nonchat);零删除。
   // 88 → 90:tansr-api@3b002f3b(2026-12-02 vendor)新增 turn_not_authorized(403)/ usage_limit_reached(429);零删除。
-  assert.equal(catalog.length, 90, '登记 90 码(原 88 + 2);契约变了请同步终报计数');
-  for (const c of ['operation_input_invalid', 'operation_not_configured', 'upstream_outcome_unknown', 'turn_not_authorized', 'usage_limit_reached']) {
+  // 90 → 98:tansr-api@c017d170(2026-12-03 vendor, TPR 平台治理)新增 app_scope_mismatch / attribution_conflict /
+  // constraint_exceeds_app_policy / grant_constraint_denied / policy_state_unknown / turn_duration_exceeded /
+  // turn_grant_limit_exceeded / turn_renewal_denied;零删除。
+  assert.equal(catalog.length, 98, '登记 98 码(原 90 + 8);契约变了请同步终报计数');
+  for (const c of [
+    'operation_input_invalid', 'operation_not_configured', 'upstream_outcome_unknown',
+    'turn_not_authorized', 'usage_limit_reached',
+    'app_scope_mismatch', 'attribution_conflict', 'constraint_exceeds_app_policy', 'grant_constraint_denied',
+    'policy_state_unknown', 'turn_duration_exceeded', 'turn_grant_limit_exceeded', 'turn_renewal_denied',
+  ]) {
     assert.ok(catalog.some((e) => e.code === c), `须登记 ${c}`);
   }
   assert.deepEqual([...codes].sort(), catalog.map((e) => e.code).sort());

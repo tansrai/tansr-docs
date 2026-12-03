@@ -42,9 +42,14 @@ const dts = readFileSync(join(root, 'contract', SOURCE), 'utf8');
  *     UsageControlPolicy* / PendingReplay* / TurnAuthorization* 等)。
  * tansr-cli@6c84f5fa 再 vendor(2026-12-02;sdk 0.25.0 已发)新增 1 值 + 0 类型 = 668,零删除:
  *   - 0.25.0 新增 `clearSessionViewPendingReplay` 导出及 `SessionView.clearPendingReplay` / `SessionStore.recordPendingReplay` / `SessionRecordMeta.pendingReplay`。
+ * tansr-cli@58c4dba8 再 vendor(2026-12-03;sdk 0.26.0 已发, TPR 平台与 SDK 通用能力治理)新增 6 值 + 9 类型 = 683,零删除:
+ *   - 0.26.0 新增约束/续约/归因/诊断导出:值 6 项(AppGrantConstraintsSchema / AppTokenRenewRequestSchema /
+ *     TurnGrantExpiredError / TurnGrantRevokedError / TurnOutcomeUnknownError / TurnRenewalFailedError)与类型 9 项
+ *     (AppGrantConstraints / AppTokenRenewRequest / NonchatCancelResult / NonchatTurnContext / RealtimeCloseResult /
+ *     TurnRenewalContext / TurnRenewalResult / UnusedGrantDiscardContext / UsageObservationEvent)。
  */
-export const EXPECTED_EXPORTS = 668;
-export const EXPECTED_EXPORT_SPLIT = { values: 240, types: 428 };
+export const EXPECTED_EXPORTS = 683;
+export const EXPECTED_EXPORT_SPLIT = { values: 246, types: 437 };
 /** 0.20.0 候选(未发布)新增的 6 个类型导出;与上游 exports.snapshot.json v0.10.3 → HEAD 的 +6 逐名对表 */
 export const UNRELEASED_MODEL_ROLE_TYPES = Object.freeze([
   'AppBundleAdjudicatorPolicies', 'AppBundleModelRole', 'AppBundleModelRoleRevision', 'AppBundleModelRoleSelection', 'AppBundleModelRoles', 'PlatformRoleModel',
@@ -57,7 +62,7 @@ function fm(content) {
   return { fields: lines.slice(1, end), afterLine: lines[end + 1], body: lines.slice(end + 2).join('\n') };
 }
 
-test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 668(值240 · 类型428)', () => {
+test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 = 683(值246 · 类型437)', () => {
   const c = countExports(dts);
   assert.deepEqual(c, { ...EXPECTED_EXPORT_SPLIT, total: EXPECTED_EXPORTS });
   const valueExports = dts.match(/^export \{ ([^}]+) \};$/m)?.[1].split(',').map((name) => name.trim());
@@ -65,8 +70,14 @@ test('sdk-api:countExports 数 export { } / export type { } 两行的名字数 =
   assert.ok(valueExports?.includes('createPlatformNonchatClient') && valueExports.includes('NONCHAT_PROTOCOL'), 'sdk 0.19.0 起导出非聊天操作客户端');
   assert.ok(valueExports?.includes('TurnAuthorizationDeniedError') && valueExports.includes('APP_TOKEN_NON_RETRYABLE_REASONS'), 'sdk 0.24.0 起导出按轮授权拒发异常与停重铸原因常量');
   assert.ok(valueExports?.includes('clearSessionViewPendingReplay'), 'sdk 0.25.0 起导出 clearSessionViewPendingReplay');
+  for (const name of ['AppGrantConstraintsSchema', 'AppTokenRenewRequestSchema', 'TurnGrantExpiredError', 'TurnGrantRevokedError', 'TurnOutcomeUnknownError', 'TurnRenewalFailedError']) {
+    assert.ok(valueExports?.includes(name), `sdk 0.26.0 起导出值 ${name}`);
+  }
   const typeExports = dts.match(/^export type \{ ([^}]+) \};$/m)?.[1].split(',').map((name) => name.trim());
   assert.ok(typeExports, '须保留独立的类型导出行');
+  for (const name of ['AppGrantConstraints', 'AppTokenRenewRequest', 'NonchatCancelResult', 'NonchatTurnContext', 'RealtimeCloseResult', 'TurnRenewalContext', 'TurnRenewalResult', 'UnusedGrantDiscardContext', 'UsageObservationEvent']) {
+    assert.ok(typeExports.includes(name), `sdk 0.26.0 起导出类型 ${name}`);
+  }
   for (const name of ['AppBundleAdapterDiagnosticStatus', 'AppBundleRequestAdapterDiagnostic', 'AppBundleBillingAdapterDiagnostic', 'AppBundleModelAdapterDiagnostics']) {
     assert.ok(typeExports.includes(name), `sdk 0.18.0 起导出 ${name}`);
   }
@@ -152,13 +163,14 @@ export const INFER_RESIDUE_ALLOWLIST = Object.freeze({
   NonchatInput: { exported: true, original: 'z.infer<typeof NONCHAT_INPUT_SCHEMAS[Operation]>' },
 });
 
-test('sdk-api:z.infer 别名预处理 → 82 条别名求出真实结构(含泛型 1 条)、2 条点名登记原样保留;引用处保留别名名字;别名页显示结构;全站无 z.infer 残留(登记页除外)/ 无 : any 折塌', async () => {
+test('sdk-api:z.infer 别名预处理 → 84 条别名求出真实结构(含泛型 1 条)、2 条点名登记原样保留;引用处保留别名名字;别名页显示结构;全站无 z.infer 残留(登记页除外)/ 无 : any 折塌', async () => {
   const outputs = await generate(root);
   const index = outputs.find((o) => o.rel === join(OUT_DIR, 'index.md'));
-  // 53 → 74(tansr-cli@01204b14) → 82(tansr-cli@93a3e5e6, sdk 0.24.0 新增 8 条按轮授权与用量控制 Zod schema 别名):
-  // 77 条 `type X = z.infer<typeof XSchema>` + 2 条 NonNullable<z.infer<…>> + 2 条由多个 z.infer 组成的联合别名 DocumentOperationInput / MusicOperationInput
+  // 53 → 74(tansr-cli@01204b14) → 82(tansr-cli@93a3e5e6, sdk 0.24.0 新增 8 条按轮授权与用量控制 Zod schema 别名)
+  // → 84(tansr-cli@58c4dba8, sdk 0.26.0 新增 AppGrantConstraints / AppTokenRenewRequest 2 条 Zod schema 别名):
+  // 79 条 `type X = z.infer<typeof XSchema>` + 2 条 NonNullable<z.infer<…>> + 2 条由多个 z.infer 组成的联合别名 DocumentOperationInput / MusicOperationInput
   // + 1 条泛型别名 PlatformNonchatTask<Result>。
-  assert.equal(index.stats.inferAliasesResolved, 82, '77 条 `type X = z.infer<typeof XSchema>` + 2 条 NonNullable<z.infer<…>> + 2 条 z.infer 联合别名 + 1 条泛型别名');
+  assert.equal(index.stats.inferAliasesResolved, 84, '79 条 `type X = z.infer<typeof XSchema>` + 2 条 NonNullable<z.infer<…>> + 2 条 z.infer 联合别名 + 1 条泛型别名');
   assert.deepEqual(index.stats.inferAliasesUnresolved, Object.keys(INFER_RESIDUE_ALLOWLIST), '原样保留的别名须与点名登记严格相等(按 d.ts 出现序)');
   const nonchatTask = outputs.find((o) => o.rel === join(OUT_DIR, 'type-aliases', 'PlatformNonchatTask.md'));
   assert.match(nonchatTask.content, /type PlatformNonchatTask<Result> = Omit<\{\n\s+\w+/, '泛型别名的 z.infer 求出结构(typedoc 按键名排序显示)、类型参数名保留');
