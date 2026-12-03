@@ -144,7 +144,7 @@ Android / iOS / HarmonyOS SDK는 자격 증명을 캐시하지 않습니다. 뷰
 
 앱에서 `tokenPolicy.requireTurnGrant: true` 또는 최종 사용자 실시간 제어(`POST /v1/apps/:id/end-users/:endUserId/control`)를 사용하는 경우:
 
-- **이중 채널 경계**: 부트스트랩 및 읽기 제어면(`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`)은 계속 세션 부트스트랩 토큰(`scope: 'session'`)을 허용하여 턴 단기 토큰을 소모하지 않습니다.
+- **이중 채널 경계**: 부트스트랩 및 읽기 제어면(`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`)은 계속 세션 부트스트랩 토큰(`grantScope: 'session'`)을 허용하여 턴 단기 토큰을 소모하지 않습니다.
 - **과금 실행 엔드포인트 일괄 강제**: 대화 주 경로 `POST /t1/exchange`뿐 아니라 `POST /t1/websearch`, `POST /t1/imagegen`, `POST /t1/transcribe`, `POST /t1/speak`, `POST /t1/operations/*`, `POST /t1/realtime/sessions`, `POST /t1/documents`, `POST /t1/voices`, `POST /t1/music/sources` 모두에서 `requireTurnGrant`와 사용자 인가·사용량 한도를 일괄 강제합니다. `requireTurnGrant: true` 상태에서 세션 토큰만 보내면 `403 turn_not_authorized`(`detail.reason: 'turn_grant_required'`)를 반환합니다.
 - **대화 턴과 단독 비채팅의 차이**: 대화 턴(`/t1/exchange`)이 중단되면 `msg.retracted`와 영속 `pendingReplay`가 생성되지만, 단독 비채팅 엔드포인트는 대화 기록이나 `pendingReplay`를 남기지 않고 즉시 `403 turn_not_authorized` 또는 `429 usage_limit_reached`를 반환하므로 권한·한도 회복 후 명시적으로 재호출하면 됩니다.
 

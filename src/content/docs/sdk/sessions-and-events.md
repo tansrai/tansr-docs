@@ -162,12 +162,12 @@ await pump;
 
 ## 按轮短票授权、双通道分离与持久化待重放（0.24.0 / 0.25.0 起）
 
-如果你的产品需要按每轮对话向自家服务端确认终端用户的权益、余额或配额，并希望停权或触限后**零残缺落盘、解除受控后整条重放**，从 `@tansr/sdk` **0.24.0**（核心闭环）与 **0.25.0**（双通道分流与持久化恢复）起可直接使用以下三组能力（不传 `authorizeTurn` 的存量调用方零行为变化）：
+如果你的产品需要按每轮对话向自家服务端确认终端用户的权益、余额或配额，并希望停权或触限后**零残缺落盘、解除受控后整条重放**，从 `@tansr/sdk` **0.24.0**（核心闭环）、**0.25.0**（双通道分流与持久化恢复）与 **0.26.0**（同轮受控续票）起可直接使用以下四组能力（不传 `authorizeTurn` 的存量调用方零行为变化）：
 
 1. **控制面与执行面双通道令牌分离（`requireTurnGrant` 严格配对）**：
-   - 你的服务端继续通过引导接口签发稳定的会话引导票（`scope: 'session'`），传给 `createSession({ token, authorizeTurn })`；当应用在控制台或管理接口开启 `tokenPolicy.requireTurnGrant: true` 后，所有计费执行端点强制要求单轮短票（`scope: 'turn'`）。
+   - 你的服务端继续通过引导接口签发稳定的会话引导票（`grantScope: 'session'`），传给 `createSession({ token, authorizeTurn })`；当应用在控制台或管理接口开启 `tokenPolicy.requireTurnGrant: true` 后，所有计费执行端点强制要求单轮短票（`grantScope: 'turn'`）。
    - SDK 在开启 `authorizeTurn` 时自动走双通道分流：`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*` 等非消费控制面请求始终优先使用会话引导票（仅当静态引导票因重授权代次升级返回 401 时对只读 GET 补发单轮短票）；`/t1/exchange`、`/t1/websearch`、`/t1/imagegen` 等消费执行端点始终携带当前轮短票，轮内多步工具循环复用同一短票，轮末自动清除，下一轮重新调用 `authorizeTurn`。
-   - `authorizeTurn(req)` 收到的上下文包含 `platformSessionId`（平台线层会话 ID）、`turn`、`turnId`、`replayOfTurnId`（重放时自动填入）与 `signal`；你的服务端调用平台 `POST /v1/app-tokens` 时以 `{ endUserId, scope: 'turn', sessionId: platformSessionId, turnId, usageControl }` 铸造短票。若服务端因余额不足、配额用尽或停权拒发，返回 403/429 后 SDK 归一化为 `TurnAuthorizationDeniedError`（带 `.controlState`），零模型出网、历史零污染。
+   - `authorizeTurn(ctx)` 的类型是 `(ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>`：`ctx` 为 `{ sessionId, turnId, replayOfTurnId?, signal }`（运行时 `sessionId` 传入平台线层会话 ID，缺席时回落本地会话 ID；`replayOfTurnId` 在重放时自动填入），返回 `{ token, expiresAt?, grantId? }`（续期相关的 `turnDeadlineAt?`、`renewable?` 见下文第 4 组）。你的服务端调用平台 `POST /v1/app-tokens` 时以 `{ endUserId, grantScope: 'turn', sessionId, turnId, usageControl }` 铸造短票。若你的服务端因余额不足、配额用尽或停权拒发，在 `authorizeTurn` 里抛出 `TurnAuthorizationDeniedError`（或带 `code` / `status` / `detail` 的错误，429 与 `usage_limit_reached` 归为用量触限），SDK 统一归一化为 `TurnAuthorizationDeniedError`：`.controlState` 为 `'turn_not_authorized'` 或 `'usage_limit_reached'`，用量、限额、剩余与解封动作等细节在同一对象的 `.dimension` / `.reason` / `.consumed` / `.limits` / `.remaining` / `.unblockAction` 上；零模型出网、历史零污染。
 
 2. **受控截止、历史回滚与 `pendingReplay` 持久化恢复**：
    - 本轮执行中如遇授权取消（`authorization_revoked`）或输入 / 输出用量达限（`usage_limit_reached`），内核签发 `msg.retracted` 撤回已流出块，禁止残缺内容入史，将历史精确回滚至轮前基线，并生成 `session.pendingReplay`（同步投影到 `SessionView.state.pendingReplay`）。
@@ -175,7 +175,12 @@ await pump;
 
 3. **安全整条重放与显式丢弃**：
    - 用户充值、续费或解除停权后，调用 `await session.replayPendingTurn({ acknowledgeSideEffects? })` 整条重放（重放调用 `authorizeTurn` 时自动带上 `replayOfTurnId`）。若原轮在截止前已执行过非只读工具，必须由用户确认并显式传入 `{ acknowledgeSideEffects: true }`，否则 SDK 恒拒绝以防重复外部副作用。
-   - 如用户放弃该轮，调用 `await session.discardPendingReplay()`：自 **0.25.0** 起会同步清空 `session.pendingReplay`、清除存储落盘状态，并立即通知所有已挂载的 `SessionView`（亦公开导出 `clearSessionViewPendingReplay` 与 `view.clearPendingReplay()`）。
+   - 如用户放弃该轮，调用 `session.discardPendingReplay()`（同步方法，返回 `void`）：自 **0.25.0** 起会同步清空 `session.pendingReplay`、清除存储落盘状态，并立即通知所有已挂载的 `SessionView`（亦公开导出 `clearSessionViewPendingReplay` 与 `view.clearPendingReplay()`）。
+
+4. **同轮受控续票与未使用票证回收（0.26.0 起）**：
+   - 长工具循环跨过单张短票的有效期时，按公开类型接线 `CreateSessionOptions.onRenewTurnGrant?: (ctx: TurnRenewalContext) => Promise<TurnRenewalResult>`（`ctx.reason` 为 `'expiring_soon'` 或 `'expired'`）：你的服务端以 appkey 调 `POST /v1/app-tokens/:grantId/renew` 续票，把新的 `{ token, expiresAt?, grantId?, turnDeadlineAt?, renewable? }` 交还 SDK。续票沿用同一 `turnId`，不重置累计用量，也不能扩权。
+   - 仅当短票未超 `turnDeadlineAt` 且 `renewable !== false` 时，SDK 才会在临期（提前量 `turnRenewalLeadMs`，缺省 `15000` ms，须 `>= 0`）或收到 `401 unauthorized`（`detail.reason === 'expired'`）时单飞触发一次续票；已撤销（`turn_revoked` / `user_not_authorized` / `revoked`）、已耗尽或已达整轮上限的授权恒不静默重试或续票，并以强类型错误 `TurnGrantRevokedError`（已撤销）、`TurnGrantExpiredError`（已过期、不可续或已达整轮上限）、`TurnRenewalFailedError`（续票失败）与 `TurnOutcomeUnknownError`（结果未知，须用原幂等键核对）呈现，各类含义见 [SDK API 参考](/sdk/api/)。
+   - 轮次取消、会话关闭或续票中止期间才晚到的短票，SDK 绝不启用，并通过 `onDiscardUnusedGrant?: (ctx: UnusedGrantDiscardContext) => void | Promise<void>`（`ctx.reason` 为 `'turn_cancelled_before_start'` / `'session_closed_before_start'` / `'renewal_aborted'`）通知你回收。`@tansr/serve` 当前只公开 `authorizeTurn`，不提供这两个钩子。
 
 ```ts
 import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
@@ -183,25 +188,34 @@ import { createSession, createSessionView, TurnAuthorizationDeniedError } from '
 const session = await createSession({
   baseUrl,
   store,
-  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
-  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+  token: bootstrapSessionToken, // control-plane bootstrap token (grantScope: 'session')
+  authorizeTurn: async ({ sessionId, turnId, replayOfTurnId, signal }) => {
     const res = await fetch(`${yourBackend}/api/turns/authorize`, {
       method: 'POST',
       headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      body: JSON.stringify({ sessionId, turnId, replayOfTurnId }),
       signal,
     });
     const body = await res.json();
-    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
-    return { token: body.token, expiresAt: body.expiresAt };
+    if (!res.ok) {
+      const detail = body.error?.detail ?? {};
+      throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', {
+        controlState: res.status === 429 ? 'usage_limit_reached' : 'turn_not_authorized',
+        reason: detail.reason,
+        consumed: detail.consumed,
+        limits: detail.limits,
+        remaining: detail.remaining,
+      });
+    }
+    return { token: body.token, expiresAt: body.expiresAt, grantId: body.grantId };
   },
 });
 
 const view = createSessionView(session);
 if (session.pendingReplay) {
-  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  const needsAck = session.pendingReplay.hasExecutedTools && session.pendingReplay.executedTools.some((t) => t.readOnly !== true);
   await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
-  // Or discard: await session.discardPendingReplay();
+  // Or discard (synchronous): session.discardPendingReplay();
 }
 ```
 

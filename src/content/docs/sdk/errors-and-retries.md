@@ -106,7 +106,8 @@ try {
 
 ### 按轮授权拒发与不可重铸 401（SDK 0.24.0 / Serve 0.18.0 起）
 
-- **`TurnAuthorizationDeniedError`**：`authorizeTurn` 回调返回或抛出拒发时（如开发者后端返回 403/429），SDK 归一化为 `TurnAuthorizationDeniedError`，挂载 `.controlState`（余额、用量、限额、解封动作等）。此错在起轮前发生，零模型调用、不污染历史。
+- **`TurnAuthorizationDeniedError`**：`authorizeTurn` 回调抛出拒发时（如开发者后端返回 403/429；带 `code` / `status` / `detail` 的错误会被识别，429 或 `usage_limit_reached` 归为用量触限），SDK 归一化为 `TurnAuthorizationDeniedError`：`.controlState` 取 `'turn_not_authorized'` 或 `'usage_limit_reached'`，用量、限额、剩余与解封动作等细节在 `.dimension` / `.reason` / `.consumed` / `.limits` / `.remaining` / `.unblockAction` 上（不含余额）。此错在起轮前发生，零模型调用、不污染历史。
+- **续票与回收相关错误（SDK 0.26.0 起）**：配置 `onRenewTurnGrant` 后，同轮续票的终态以 `TurnGrantExpiredError`（短票过期且不可续、未配置钩子或已达整轮上限）、`TurnGrantRevokedError`（授权、整轮或用户已撤销）、`TurnRenewalFailedError`（续票被拒、超时或返回空票）与 `TurnOutcomeUnknownError`（结果未知，须用原幂等键或查询接口核对）抛出，`SdkErrorCode` 同步新增 4 码；撤销、耗尽与超整轮上限的授权恒不静默重试。
 - **不可静默重铸的 401**：`@tansr/sdk` 导出 `APP_TOKEN_NON_RETRYABLE_REASONS = ['turn_revoked', 'user_not_authorized']`。当平台 401 响应体携带这两种原因时，SDK 与 `@tansr/serve` 只逐出本地令牌缓存、**绝不自动重铸新令牌**，直接以 `authorization_revoked` 终止本轮并进入 `pendingReplay`；传统的会话级过期（`'expired'`）或普通会话吊销（`'revoked'`）仍保持既有的单次重铸兼容。
 - **受控终止原因**：`turn.aborted.reason` 新增 `'authorization_revoked'`（CLI headless 退出码 `2`）与 `'usage_limit_reached'`（CLI headless 退出码 `3`），且 CLI 0.16.0 起在 TUI / headless 中具备完整四语文案呈现。
 

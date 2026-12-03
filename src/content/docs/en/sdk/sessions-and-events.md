@@ -164,14 +164,14 @@ Relative to 0.18.1, the `src` changes of `@tansr/sdk` 0.19.0 (2026-10-10, shippe
 
 When a conversation runs long, the goal changes, or you hand work to subagents, see [Long sessions, handoff, and subagents](/en/sdk/handoff-and-subagents/).
 
-## Per-turn authorization, dual-channel tokens, and durable pendingReplay (since 0.24.0 / 0.25.0)
+## Per-turn authorization, dual-channel tokens, durable pendingReplay, and in-turn renewal (since 0.24.0 / 0.25.0 / 0.26.0)
 
-If your product checks per-user entitlements, balance, or usage limits before every turn and needs **zero partial-message corruption on cutoff plus clean whole-turn replay after recovery**, `@tansr/sdk` **0.24.0** (core TUC loop) and **0.25.0** (dual-channel token routing and durable `pendingReplay`) add three capabilities (callers omitting `authorizeTurn` see zero behaviour change):
+If your product checks per-user entitlements, balance, or usage limits before every turn and needs **zero partial-message corruption on cutoff plus clean whole-turn replay after recovery**, `@tansr/sdk` **0.24.0** (core TUC loop), **0.25.0** (dual-channel token routing and durable `pendingReplay`) and **0.26.0** (controlled in-turn renewal) add four capabilities (callers omitting `authorizeTurn` see zero behaviour change):
 
 1. **Control-plane vs. execution-plane dual-channel token separation (`requireTurnGrant`)**:
-   - Your backend still issues a stable session bootstrap token (`scope: 'session'`) passed as `createSession({ token, authorizeTurn })`. When the app enables `tokenPolicy.requireTurnGrant: true` in the console or management API, billable execution endpoints strictly require a per-turn grant (`scope: 'turn'`).
+   - Your backend still issues a stable session bootstrap token (`grantScope: 'session'`) passed as `createSession({ token, authorizeTurn })`. When the app enables `tokenPolicy.requireTurnGrant: true` in the console or management API, billable execution endpoints strictly require a per-turn grant (`grantScope: 'turn'`).
    - With `authorizeTurn` configured, the SDK routes tokens by path: non-billable control-plane calls (`/t1/config`, `/t1/heartbeat`, `/t1/sessions*`, `/v1/my-usage`, `GET /t1/operations/*`, `GET /t1/*/tasks/*`) always prefer the session bootstrap token (falling back to a read-only turn grant only if a static bootstrap token receives 401 after an auth-epoch bump), while billable execution endpoints (`/t1/exchange`, `/t1/websearch`, `/t1/imagegen`, etc.) always carry the active turn token. Multi-step tool loops within the same turn reuse that turn token; the token is cleared at turn end and re-requested on the next turn.
-   - `authorizeTurn(req)` receives `platformSessionId`, `turn`, `turnId`, `replayOfTurnId` (populated automatically on replay), and `signal`. Your backend mints the short-lived turn token via `POST /v1/app-tokens` with `{ endUserId, scope: 'turn', sessionId: platformSessionId, turnId, usageControl }`. When your backend denies authorization (403/429), the SDK normalizes it to `TurnAuthorizationDeniedError` (with `.controlState`), makes zero model calls, and leaves history untouched.
+   - `authorizeTurn` has the type `(ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>`. `ctx` is `{ sessionId, turnId, replayOfTurnId?, signal }` (at runtime `sessionId` carries the platform wire session ID, falling back to the local session ID; `replayOfTurnId` is populated automatically on replay) and the result is `{ token, expiresAt?, grantId? }` (`turnDeadlineAt?` and `renewable?` belong to the renewal group 4 below). Your backend mints the short-lived turn token via `POST /v1/app-tokens` with `{ endUserId, grantScope: 'turn', sessionId, turnId, usageControl }`. When your backend denies authorization, throw `TurnAuthorizationDeniedError` inside `authorizeTurn` (or an error carrying `code` / `status` / `detail`; 429 or `usage_limit_reached` is treated as a usage limit) and the SDK normalizes it to `TurnAuthorizationDeniedError`: `.controlState` is `'turn_not_authorized'` or `'usage_limit_reached'`, and usage, limits, remaining and the unblock action are on `.dimension` / `.reason` / `.consumed` / `.limits` / `.remaining` / `.unblockAction`. It makes zero model calls and leaves history untouched.
 
 2. **Controlled cutoff, history rollback, and durable `pendingReplay` recovery**:
    - When a turn is terminated mid-flight due to `authorization_revoked` or `usage_limit_reached`, the kernel emits `msg.retracted`, prevents partial text from committing to history, rolls history back to the pre-turn baseline, and populates `session.pendingReplay` (projected into `SessionView.state.pendingReplay`).
@@ -179,7 +179,12 @@ If your product checks per-user entitlements, balance, or usage limits before ev
 
 3. **Whole-turn replay and explicit discard**:
    - Once the user tops up or authorization is restored, call `await session.replayPendingTurn({ acknowledgeSideEffects? })` (which passes `replayOfTurnId` into `authorizeTurn`). If any non-read-only tool ran before the cutoff, the SDK refuses replay unless `{ acknowledgeSideEffects: true }` is explicitly confirmed.
-   - To abandon the pending turn, call `await session.discardPendingReplay()`. Since **0.25.0**, this clears `session.pendingReplay`, clears the persisted store record, and immediately updates all attached `SessionView` instances (also exported via `clearSessionViewPendingReplay` and `view.clearPendingReplay()`).
+   - To abandon the pending turn, call `session.discardPendingReplay()` (synchronous, returns `void`). Since **0.25.0**, this clears `session.pendingReplay`, clears the persisted store record, and immediately updates all attached `SessionView` instances (also exported via `clearSessionViewPendingReplay` and `view.clearPendingReplay()`).
+
+4. **Controlled in-turn renewal and unused-grant recovery (since 0.26.0)**:
+   - When a long tool loop outlives a single short-lived grant, wire the public hook `CreateSessionOptions.onRenewTurnGrant?: (ctx: TurnRenewalContext) => Promise<TurnRenewalResult>` (`ctx.reason` is `'expiring_soon'` or `'expired'`). Your backend renews with its appkey through `POST /v1/app-tokens/:grantId/renew` and hands `{ token, expiresAt?, grantId?, turnDeadlineAt?, renewable? }` back to the SDK. Renewal keeps the same `turnId`, does not reset accumulated usage and cannot widen authority.
+   - The SDK fires `onRenewTurnGrant` at most once at a time (single-flight) and only while the grant is within `turnDeadlineAt` and `renewable !== false`: shortly before expiry (lead time `turnRenewalLeadMs`, default `15000` ms, must be `>= 0`) or after a `401 unauthorized` with `detail.reason === 'expired'`. Revoked (`turn_revoked` / `user_not_authorized` / `revoked`), exhausted or over-limit grants are never silently retried or renewed; they surface as `TurnGrantRevokedError` (revoked), `TurnGrantExpiredError` (expired, not renewable or past the whole-turn limit), `TurnRenewalFailedError` (renewal failed) and `TurnOutcomeUnknownError` (outcome unknown; reconcile with the original idempotency key). See the [SDK API reference](/sdk/api/).
+   - A grant that only arrives after the turn was cancelled, the session closed or renewal aborted is never activated; the SDK reports it through `onDiscardUnusedGrant?: (ctx: UnusedGrantDiscardContext) => void | Promise<void>` (`ctx.reason` is `'turn_cancelled_before_start'`, `'session_closed_before_start'` or `'renewal_aborted'`) so you can reclaim it. `@tansr/serve` currently exposes only `authorizeTurn`, not these two hooks.
 
 ```ts
 import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
@@ -187,25 +192,34 @@ import { createSession, createSessionView, TurnAuthorizationDeniedError } from '
 const session = await createSession({
   baseUrl,
   store,
-  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
-  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+  token: bootstrapSessionToken, // control-plane bootstrap token (grantScope: 'session')
+  authorizeTurn: async ({ sessionId, turnId, replayOfTurnId, signal }) => {
     const res = await fetch(`${yourBackend}/api/turns/authorize`, {
       method: 'POST',
       headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      body: JSON.stringify({ sessionId, turnId, replayOfTurnId }),
       signal,
     });
     const body = await res.json();
-    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
-    return { token: body.token, expiresAt: body.expiresAt };
+    if (!res.ok) {
+      const detail = body.error?.detail ?? {};
+      throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', {
+        controlState: res.status === 429 ? 'usage_limit_reached' : 'turn_not_authorized',
+        reason: detail.reason,
+        consumed: detail.consumed,
+        limits: detail.limits,
+        remaining: detail.remaining,
+      });
+    }
+    return { token: body.token, expiresAt: body.expiresAt, grantId: body.grantId };
   },
 });
 
 const view = createSessionView(session);
 if (session.pendingReplay) {
-  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  const needsAck = session.pendingReplay.hasExecutedTools && session.pendingReplay.executedTools.some((t) => t.readOnly !== true);
   await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
-  // Or discard: await session.discardPendingReplay();
+  // Or discard (synchronous): session.discardPendingReplay();
 }
 ```
 

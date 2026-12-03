@@ -142,7 +142,7 @@ Android / iOS / 鸿蒙 SDK 不缓存凭据；视图状态在内存；是否把 s
 
 当应用在控制台或管理接口启用 `tokenPolicy.requireTurnGrant: true`，或对终端用户配置实时停权 / 用量控制（`POST /v1/apps/:id/end-users/:endUserId/control`）时：
 
-- **双通道边界**：引导与只读控制面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）允许继续使用会话引导票（`scope: 'session'`），不会误消耗单轮短票。
+- **双通道边界**：引导与只读控制面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）允许继续使用会话引导票（`grantScope: 'session'`），不会误消耗单轮短票。
 - **计费执行端点统一强制校验**：不仅聊天主通道 `POST /t1/exchange` 强制校验单轮短票与终端用户授权 / 用量上限，以下全部非对话计费与资源创建端点同样同步受控：`POST /t1/websearch`、`POST /t1/imagegen`、`POST /t1/transcribe`、`POST /t1/speak`、`POST /t1/operations/*`、`POST /t1/realtime/sessions`、`POST /t1/documents`、`POST /t1/voices` 与 `POST /t1/music/sources`。开启 `requireTurnGrant: true` 时若仅携带会话引导票访问上述端点，网关直接返回 `403 turn_not_authorized`（`detail.reason: 'turn_grant_required'`），确保不存在未授信旁路。
 - **非对话任务与多轮对话的差异**：多轮对话（`/t1/exchange`）受控截止后由内核自动签发 `msg.retracted` 并生成可持久化的 `pendingReplay`；独立的非对话直连端点受控拒绝时直接返回 `403 turn_not_authorized` 或 `429 usage_limit_reached`（不产生对话历史也不进入 `pendingReplay`），调用方在恢复授权或额度后显式重发起即可。
 

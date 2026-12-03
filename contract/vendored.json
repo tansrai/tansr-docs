@@ -12,21 +12,21 @@
     "vendoredAt": "2026-11-16"
   },
   "changelog/cli.md": {
-    "source": "tansr-cli@58c4dba8518e:CHANGELOG.md",
-    "revision": 11,
-    "sha256": "abd088fb4c99b8e3ee0fa31cffe2746607a6f9ccaae29ca1d1d216e66361a8d1",
+    "source": "tansr-cli@0561e7179fc2:CHANGELOG.md",
+    "revision": 12,
+    "sha256": "c65e55e3cfd0920118438428553a7ab472c30ff0b2dd3b8697deeb4ca4b33ec1",
     "vendoredAt": "2026-12-03"
   },
   "changelog/sdk.md": {
-    "source": "tansr-cli@58c4dba8518e:packages/sdk/CHANGELOG.md",
-    "revision": 15,
-    "sha256": "305b5b16718684f9cb2c7720bfac1b5985c4004993ca85e2bf6e25b599bf6bb2",
+    "source": "tansr-cli@0561e7179fc2:packages/sdk/CHANGELOG.md",
+    "revision": 16,
+    "sha256": "a3747100ab6df0960ead22242cb3e906e026409cc3b5333fe8c78524a48babcb",
     "vendoredAt": "2026-12-03"
   },
   "changelog/serve.md": {
-    "source": "tansr-cli@58c4dba8518e:packages/server/CHANGELOG.md",
-    "revision": 14,
-    "sha256": "0dc1cc1a7a7f694b85b258b30e144c290cf4a878f0325c16b58d41c2fddd441a",
+    "source": "tansr-cli@0561e7179fc2:packages/server/CHANGELOG.md",
+    "revision": 15,
+    "sha256": "0af71ce69a6d60658bcfd79befdf17cb7f0738edacdbc7c7235e2d9694fe1a06",
     "vendoredAt": "2026-12-03"
   },
   "cli-help.json": {

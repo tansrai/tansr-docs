@@ -160,14 +160,14 @@ UI を作るとき、`msg.text.delta` から自分で文字列を連結しない
 
 会話が長くなったとき、目標が変わったとき、仕事をサブエージェントへ渡すときは、[長いセッション、ハンドオフ、サブエージェント](/ja/sdk/handoff-and-subagents/)を参照してください。
 
-## ターン単位の短期トークン認可、二重チャネル分離と永続化 `pendingReplay`（0.24.0 / 0.25.0 以降）
+## ターン単位の短期トークン認可、二重チャネル分離、永続化 `pendingReplay` と同一ターン内の更新（0.24.0 / 0.25.0 / 0.26.0 以降）
 
-ターンごとに自前バックエンドでユーザーの権限・残高・利用枠を確認し、停止や上限到達時に**途中出力を履歴へ残さず、解除後にターン全体を再送**したい場合、`@tansr/sdk` **0.24.0**（中核ループ）および **0.25.0**（二重チャネル分離と永続復旧）から次の機能を利用できます（`authorizeTurn` を省略した既存コードの挙動は変わりません）：
+ターンごとに自前バックエンドでユーザーの権限・残高・利用枠を確認し、停止や上限到達時に**途中出力を履歴へ残さず、解除後にターン全体を再送**したい場合、`@tansr/sdk` **0.24.0**（中核ループ）および **0.25.0**（二重チャネル分離と永続復旧）、**0.26.0**（同一ターン内の制御付き更新）から次の 4 つの機能を利用できます（`authorizeTurn` を省略した既存コードの挙動は変わりません）：
 
 1. **制御面と実行面の二重チャネル分離（`requireTurnGrant` との厳密な対）**：
-   - バックエンドは引き続きセッション初期化用の案内トークン（`scope: 'session'`）を発行して `createSession({ token, authorizeTurn })` へ渡します。コンソールまたは管理 API で `tokenPolicy.requireTurnGrant: true` を有効化すると、課金対象の実行エンドポイントはターン専用トークン（`scope: 'turn'`）を必須とします。
+   - バックエンドは引き続きセッション初期化用の案内トークン（`grantScope: 'session'`）を発行して `createSession({ token, authorizeTurn })` へ渡します。コンソールまたは管理 API で `tokenPolicy.requireTurnGrant: true` を有効化すると、課金対象の実行エンドポイントはターン専用トークン（`grantScope: 'turn'`）を必須とします。
    - `authorizeTurn` を渡すと、SDK はパスに応じてトークンを自動で振り分けます。非課金の制御面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）は常にセッション案内トークンを優先し、課金実行エンドポイント（`/t1/exchange`、`/t1/websearch`、`/t1/imagegen` など）は現在のターン用短期トークンを使用します。ターン内の複数ツール呼び出しは同一トークンを再利用し、ターン終了時に破棄され、次ターンで再取得します。
-   - バックエンドが 403/429 で拒否した場合、SDK は `TurnAuthorizationDeniedError`（`.controlState` 付き）として返し、モデル呼び出しも履歴更新も行いません。
+   - `authorizeTurn` の型は `(ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>` です。`ctx` は `{ sessionId, turnId, replayOfTurnId?, signal }`（実行時の `sessionId` にはプラットフォーム側の線上セッション ID が入り、無ければローカルのセッション ID にフォールバック。`replayOfTurnId` は再送時に自動で入ります）、戻り値は `{ token, expiresAt?, grantId? }` です（`turnDeadlineAt?` と `renewable?` は下の第 4 項の更新用）。バックエンドは `POST /v1/app-tokens` に `{ endUserId, grantScope: 'turn', sessionId, turnId, usageControl }` を渡して短期トークンを発行します。バックエンドが拒否する場合は `authorizeTurn` 内で `TurnAuthorizationDeniedError`（または `code` / `status` / `detail` を持つエラー。429 や `usage_limit_reached` は利用上限として扱われます）を投げると、SDK が `TurnAuthorizationDeniedError` に正規化します。`.controlState` は `'turn_not_authorized'` か `'usage_limit_reached'`、利用量・上限・残量・解除アクションは `.dimension` / `.reason` / `.consumed` / `.limits` / `.remaining` / `.unblockAction` にあります。モデル呼び出しも履歴更新も行いません。
 
 2. **制御された中断、履歴ロールバックと `pendingReplay` の永続復旧**：
    - 実行中に `authorization_revoked` または `usage_limit_reached` で中断されると、カーネルは `msg.retracted` を送出して途中出力の確定を防ぎ、履歴をターン開始前へ巻き戻して `session.pendingReplay` を記録します（`SessionView.state.pendingReplay` にも反映）。
@@ -175,7 +175,12 @@ UI を作るとき、`msg.text.delta` から自分で文字列を連結しない
 
 3. **ターン全体の再送と明示的な破棄**：
    - 権限回復やチャージ後に `await session.replayPendingTurn({ acknowledgeSideEffects? })` を呼ぶと、`authorizeTurn` へ `replayOfTurnId` を渡してターン全体を再送します。中断前に副作用のあるツールが実行されていた場合は `{ acknowledgeSideEffects: true }` の明示確認がない限り拒否します。
-   - 破棄するには `await session.discardPendingReplay()` を呼びます。**0.25.0** 以降は永続ストアと接続中のすべての `SessionView` を即座にクリアします（`clearSessionViewPendingReplay` / `view.clearPendingReplay()` も公開）。
+   - 破棄するには `session.discardPendingReplay()`（同期メソッド、戻り値は `void`）を呼びます。**0.25.0** 以降は永続ストアと接続中のすべての `SessionView` を即座にクリアします（`clearSessionViewPendingReplay` / `view.clearPendingReplay()` も公開）。
+
+4. **同一ターン内の制御付き更新と未使用トークンの回収（0.26.0 以降）**：
+   - 長いツールループが 1 枚の短期トークンの有効期限を超える場合は、公開型どおりに `CreateSessionOptions.onRenewTurnGrant?: (ctx: TurnRenewalContext) => Promise<TurnRenewalResult>` を接続します（`ctx.reason` は `'expiring_soon'` か `'expired'`）。バックエンドは appkey で `POST /v1/app-tokens/:grantId/renew` を呼び、新しい `{ token, expiresAt?, grantId?, turnDeadlineAt?, renewable? }` を SDK に返します。更新後も同じ `turnId` を使い、累計使用量はリセットされず、権限も拡大できません。
+   - SDK は、トークンが `turnDeadlineAt` 以内で `renewable !== false` の間に限り、期限直前（先行時間 `turnRenewalLeadMs`、既定 `15000` ms、`>= 0`）または `401 unauthorized`（`detail.reason === 'expired'`）を受けたときに `onRenewTurnGrant` を 1 回だけ（single-flight）呼びます。失効済み（`turn_revoked` / `user_not_authorized` / `revoked`）・使い切り・ターン全体の上限超過のトークンは黙って再試行も更新もされず、`TurnGrantRevokedError`（取り消し）、`TurnGrantExpiredError`（期限切れ・更新不可・ターン全体の上限到達）、`TurnRenewalFailedError`（更新失敗）、`TurnOutcomeUnknownError`（結果不明。元の冪等キーで照合）として表面化します。詳しくは [SDK API リファレンス](/sdk/api/) を参照してください。
+   - ターンのキャンセル、セッションのクローズ、更新の中断の後に遅れて届いたトークンは有効化されず、`onDiscardUnusedGrant?: (ctx: UnusedGrantDiscardContext) => void | Promise<void>`（`ctx.reason` は `'turn_cancelled_before_start'` / `'session_closed_before_start'` / `'renewal_aborted'`）で通知されるので、回収してください。`@tansr/serve` が現在公開しているのは `authorizeTurn` のみで、この 2 つのフックはありません。
 
 ```ts
 import { createSession, createSessionView, TurnAuthorizationDeniedError } from '@tansr/sdk';
@@ -183,25 +188,34 @@ import { createSession, createSessionView, TurnAuthorizationDeniedError } from '
 const session = await createSession({
   baseUrl,
   store,
-  token: bootstrapSessionToken, // control-plane bootstrap token (scope: 'session')
-  authorizeTurn: async ({ platformSessionId, turnId, replayOfTurnId, signal }) => {
+  token: bootstrapSessionToken, // control-plane bootstrap token (grantScope: 'session')
+  authorizeTurn: async ({ sessionId, turnId, replayOfTurnId, signal }) => {
     const res = await fetch(`${yourBackend}/api/turns/authorize`, {
       method: 'POST',
       headers: { authorization: `Bearer ${userLoginToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId: platformSessionId, turnId, replayOfTurnId }),
+      body: JSON.stringify({ sessionId, turnId, replayOfTurnId }),
       signal,
     });
     const body = await res.json();
-    if (!res.ok) throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', { status: res.status, controlState: body.error?.detail });
-    return { token: body.token, expiresAt: body.expiresAt };
+    if (!res.ok) {
+      const detail = body.error?.detail ?? {};
+      throw new TurnAuthorizationDeniedError(body.error?.message ?? 'denied', {
+        controlState: res.status === 429 ? 'usage_limit_reached' : 'turn_not_authorized',
+        reason: detail.reason,
+        consumed: detail.consumed,
+        limits: detail.limits,
+        remaining: detail.remaining,
+      });
+    }
+    return { token: body.token, expiresAt: body.expiresAt, grantId: body.grantId };
   },
 });
 
 const view = createSessionView(session);
 if (session.pendingReplay) {
-  const needsAck = session.pendingReplay.executedSideEffectTools.length > 0;
+  const needsAck = session.pendingReplay.hasExecutedTools && session.pendingReplay.executedTools.some((t) => t.readOnly !== true);
   await session.replayPendingTurn(needsAck ? { acknowledgeSideEffects: true } : undefined);
-  // Or discard: await session.discardPendingReplay();
+  // Or discard (synchronous): session.discardPendingReplay();
 }
 ```
 

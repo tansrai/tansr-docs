@@ -144,7 +144,7 @@ Android / iOS / HarmonyOS SDK は認証情報をキャッシュしません。�
 
 アプリで `tokenPolicy.requireTurnGrant: true` またはユーザー単位のリアルタイム制御（`POST /v1/apps/:id/end-users/:endUserId/control`）を有効化している場合：
 
-- **二重チャネル境界**：初期化と読み取り制御面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）は引き続きセッション案内トークン（`scope: 'session'`）を受け付け、ターン専用トークンを消費しません。
+- **二重チャネル境界**：初期化と読み取り制御面（`/t1/config`、`/t1/heartbeat`、`/t1/sessions*`、`/v1/my-usage`、`GET /t1/operations/*`、`GET /t1/*/tasks/*`）は引き続きセッション案内トークン（`grantScope: 'session'`）を受け付け、ターン専用トークンを消費しません。
 - **課金実行エンドポイントの一律強制**：チャット本体の `POST /t1/exchange` だけでなく、`POST /t1/websearch`、`POST /t1/imagegen`、`POST /t1/transcribe`、`POST /t1/speak`、`POST /t1/operations/*`、`POST /t1/realtime/sessions`、`POST /t1/documents`、`POST /t1/voices`、`POST /t1/music/sources` でも `requireTurnGrant` とユーザー認可・利用上限を一律に強制します。`requireTurnGrant: true` 有効時にセッショントークンのみで呼び出すと `403 turn_not_authorized`（`detail.reason: 'turn_grant_required'`）が返ります。
 - **会話ターンと単独非チャットの違い**：会話ターン（`/t1/exchange`）の途中中断は `msg.retracted` と永続 `pendingReplay` を生成しますが、単独の非チャットエンドポイントは直接 `403 turn_not_authorized` または `429 usage_limit_reached` を返し（会話履歴や `pendingReplay` は作らない）、権限や枠の回復後に呼び出し側が明示的に再実行します。
 

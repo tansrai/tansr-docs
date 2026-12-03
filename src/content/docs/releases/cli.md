@@ -15,7 +15,7 @@ generated: true
 
 ### 新增
 
-- 平台与 SDK 通用能力治理（TPR，contract-v0.33）全链路观测透传：CLI 装配与 TWP 传输层透传单次请求级权威计量关联锚与计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields` 及 `settlementNotice`）。对你意味着：本地会话与嵌入式集成无需外挂代理即可将模型调用与平台权威计量账单精确关联。迁移：无。
+- 平台与 SDK 通用能力治理（TPR，contract-v0.33）全链路观测透传：CLI 装配与 TWP 传输层透传单次请求级权威计量关联锚与计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`usage.missingFields` 及 `settlementNotice`）。对你意味着：本地会话与嵌入式集成无需外挂代理即可将模型调用与平台权威计量账单精确关联。迁移：无。
 
 ### 变更
 
@@ -360,7 +360,7 @@ generated: true
 
 已发布（源码 `d1b59964`，npm `@tansr/cli@0.17.0` dist-tag `latest` + OSS SEA `https://bash.tansr.com` `linux-x64` / `linux-arm64`；正式回执见 `doc/release/cli-0.17.0.md`(`doc/release/cli-0.17.0.md`) 与 `doc/release/REL-SEA-0.17.0-回执-2026-12-03.md`(`doc/release/REL-SEA-0.17.0-回执-2026-12-03.md`)；git tag `v0.17.0` 按 D24 本地留档不推）。因纳入平台与 SDK 通用能力治理（TPR，contract-v0.33）全链路观测、受控轮内续票与非聊天上下文绑定，并内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` / `@tansr/serve@0.20.0`，按 0.x 规则推进 minor 至 0.17.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。
 
-- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` / `@tansr/serve@0.20.0` 与 contract-v0.33 TWP 治理对齐（TPR-06 / TPR-07 / TPR-08）**：CLI 装配与 TWP 传输层透传单次请求级权威关联锚与计量/计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields`、`settlementNotice`），内置 `tansr serve` 同步升级至 `api-manifest` r29 与会话合同 `MANIFEST` r18，并对齐 `tansr-api` `tpr-v1` 能力面与细粒度吊销/续票错误语义。**对你意味着**：CLI 与内置 `tansr serve` 升级即具备与 `tansr-api` 最新平台治理契约端到端兼容的全量观测与受控续票能力。**迁移**：无。
+- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` / `@tansr/serve@0.20.0` 与 contract-v0.33 TWP 治理对齐（TPR-06 / TPR-07 / TPR-08）**：CLI 装配与 TWP 传输层透传单次请求级权威关联锚与计量/计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`usage.missingFields`、`settlementNotice`），内置 `tansr serve` 同步升级至 `api-manifest` r29 与会话合同 `MANIFEST` r18，并对齐 `tansr-api` `tpr-v1` 能力面与细粒度吊销/续票错误语义。**对你意味着**：CLI 与内置 `tansr serve` 升级即具备与 `tansr-api` 最新平台治理契约端到端兼容的全量观测与受控续票能力。**迁移**：无。
 
 #### 0.16.0 — 2026-12-02
 

@@ -47,10 +47,10 @@ lastVerified: '2026-12-02'
 | 方法与路径 | 作用 | 成功响应 |
 |---|---|---|
 | `POST /v2/sessions` | 创建 / attach / resume / fork | 新建 `201 { sessionId, resumed: false, lastSeq: 0 }`;attach（目标仍活跃）`200 { …, lastSeq: <水位> }`;resume 重灌 `201 { …, resumed: true, lastSeq: <新纪元起点水位> }`（0.8.x 恒 `0`;按值续传见下文「`lastSeq` 的值语义」）;fork `201 { …, lastSeq: 1 }` |
-| `POST /v2/sessions/:id/messages` | 注入输入 | `202 { sessionId, accepted: true }` |
+| `POST /v2/sessions/:id/messages` | 注入输入 | `202 { sessionId, accepted: true, turn }` |
 | `GET /v2/sessions/:id/events` | SSE 事件流 | `200 text/event-stream` |
-| `POST /v2/sessions/:id/interrupt` | 中断当前轮（幂等） | `202 { sessionId, accepted: true }` |
-| `DELETE /v2/sessions/:id` | 关闭会话（store 内容保留，可 resume） | `202 { sessionId, accepted: true }` |
+| `POST /v2/sessions/:id/interrupt` | 中断当前轮（幂等） | `202 { sessionId, accepted: true, turn }` |
+| `DELETE /v2/sessions/:id` | 关闭会话（store 内容保留，可 resume） | `202 { sessionId, accepted: true, turn }` |
 | `GET /v2/sessions/:id` | 元信息与恢复锚 | `200 { sessionId, endUserId, status: 'running' \| 'idle' \| 'ended', live, lastSeq, createdAt, lastActivityAt, title? }`;休眠会话（`live: false`）的 `lastSeq` 是 store 落盘的真值水位（0.8.x 恒 `0`） |
 | `GET /v2/sessions` | 列会话（`?limit=1–200&offset=`） | `200 { sessions: [...], total }` |
 | `GET /v2/sessions/:id/history` | 治理后历史快照（`?offset=&limit=` 分页） | `200 { sessionId, lastSeq, messages, total?, offset?, nextOffset? }` |
@@ -64,16 +64,16 @@ lastVerified: '2026-12-02'
 | `GET /v2/sessions/:id/checkpoints/:cid/export` · `POST /v2/sessions/:id/checkpoints/import` | 快照导出 / 导入（自包含字节） | `200 application/octet-stream` / `201 CheckpointMeta` |
 | `POST /v2/sessions/:id/cwd` | 会话工作目录中途切换（空闲期；须宿主配 `cwdPolicy`） | `200 { cwd, from }` |
 | `POST /v2/sessions/:id/audio/transcriptions` · `POST /v2/sessions/:id/audio/speech` | 音频直连（服务端代打平台语音面，不进历史不签事件） | `200 TranscriptData` / `200 SpeechData` |
-| `POST /v2/sessions/:id/replay-pending-turn` | 重放受控截止的待重放轮（`{ acknowledgeSideEffects?: boolean }`；0.18.0 起，`/api` 操作 `session.pending_replay.replay`） | `202 { sessionId, accepted: true }` |
-| `DELETE /v2/sessions/:id/pending-replay` | 显式放弃当前待重放轮（0.18.0 起，`/api` 操作 `session.pending_replay.discard`） | `200 { sessionId, discarded: boolean }` |
+| `POST /v2/sessions/:id/replay-pending-turn` | 重放受控截止的待重放轮（`{ acknowledgeSideEffects?: boolean }`；0.18.0 起，`/api` 操作 `session.pending_replay.replay`） | `202 { sessionId, accepted: true, turn }` |
+| `DELETE /v2/sessions/:id/pending-replay` | 显式放弃当前待重放轮（0.18.0 起，`/api` 操作 `session.pending_replay.discard`） | `200 { sessionId, discarded }`（`discarded` 为布尔值） |
 
 ### 受控截止与 `pendingReplay` 持久化恢复（0.18.0 / 0.19.0 起）
 
 当会话因按轮授权被拒 / 吊销（`authorization_revoked`）或输入 / 输出用量触顶（`usage_limit_reached`）被受控截断时：
 
-- `GET /v2/sessions/:id`、`GET /v2/sessions/:id/state` 与 `/api` 同义端点加法返回可选 `pendingReplay` 字段（含 `turnId`、`reason`、`controlState` 与 `executedSideEffectTools` 等摘要）。
+- 会话详情 `GET /v2/sessions/:id` 与 `/api` 同义端点 `GET /api/sessions/:id` 加法返回可选 `pendingReplay` 字段（`PendingReplaySummary`：`status: 'replay_required'`、`turn`、`controlState`、`dimension`、`cutoffPhase`、`hasExecutedTools`、`executedTools`（每项 `{ callId, name, readOnly? }`）、`consumed` / `limits` / `remaining`、`reason`、`unblockAction`、`recordedAt`）；状态投影 `GET /v2/sessions/:id/state` 不含该字段。
 - 自 `@tansr/serve` **0.19.0** 起，`AgentStoredSessionMeta` 新增可选 `pendingReplay?: AgentStoredPendingReplay`，`ServeAgentSessionStore` 新增可选 `recordPendingReplay(endUserId, sessionId, pending | null, owner?)`（内置 `createSessionLogServeStore` 与 `createTransactionalServeAgentSessionStore` 均已原生实现）。热槽逐出、多实例切换或进程重启后经 `resume` 恢复会话时，`pendingReplay` 自动从存储水合，不会丢失。
-- 解除停权或恢复配额后，客户端可调 `POST /api/sessions/:id/replay-pending-turn`（或 `/v2` 同义端点）整条重放；若 `executedSideEffectTools` 非空，必须显式传入 `{ acknowledgeSideEffects: true }`，否则拒绝以防重复执行外部副作用。若用户放弃该轮，调用 `DELETE /api/sessions/:id/pending-replay` 同步清零内存与存储状态。
+- 解除停权或恢复配额后，客户端可调 `POST /api/sessions/:id/replay-pending-turn`（或 `/v2` 同义端点）整条重放；若 `executedTools` 中含非只读工具（`readOnly !== true`），必须显式传入 `{ acknowledgeSideEffects: true }`，否则拒绝以防重复执行外部副作用。若用户放弃该轮，调用 `DELETE /api/sessions/:id/pending-replay` 同步清零内存与存储状态。
 - 轮末出站 webhook 的 `reason` 字段在受控截止时会如实携带 `'authorization_revoked'` 或 `'usage_limit_reached'`，接收方同样按「已知值专项 + 未知值兜底」处理即可。
 
 创建请求的关键可选键：`prompt`、`model`、`tools`（只减不增的白名单）、`clientTools`（远程工具申报，见下）、`capabilitiesProfile`（服务端持档名，内置 `mobile-default`）、`thinking: { budget }`、`cwd`（绝对路径；缺省无策略 = 不接受）、`resume: { sessionId }`、`fork: { sessionId, checkpointId }`（与 resume 互斥）。`endUser: { id }` 可省略，在场且与鉴权产物不符即 403。`messages` 支持 `{ prompt }` 或 `{ blocks: [{ t: 'text', text } | { t: 'image', mime, data }] }`，二选一；运行中注入 `blocks` 恒 `422 midturn_blocks_rejected`。

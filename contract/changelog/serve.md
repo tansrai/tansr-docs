@@ -14,7 +14,7 @@
 
 已发布（源码 `d1b59964`，npm `@tansr/serve@0.20.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.20.0.md`](../../doc/release/serve-0.20.0.md)；git tag `@tansr/serve@0.20.0` 按 D24 本地留档不推）。相对 `@tansr/serve@0.19.0` 公共导出集实测 **+0 / −0 / ~4**（`InputAcceptanceListSchema`、`InputAcceptanceQuerySchema`、`InputAcceptanceReceiptSchema`、`MessagesBodySchema` 随底层 protocol 观测 schema 加法更新；零删除），会话合同 `MANIFEST` 升至 revision 18，统一 API `api-manifest` 升至 revision 29（93 操作），按 0.x 规则推进 minor。
 
-- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` TPR 治理运行时与 `api-manifest` r29（TPR-06 / TPR-07 / TPR-08，contract-v0.33）**：同步内嵌 TWP 权威计量事件关联锚与观测态字段（`usageEventId`、`requestId`、`grantId`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields`）、受控续票与非聊天上下文契约，并再生 `contract/api-manifest.json`（revision 29）与 `src/api/manifest.generated.ts`。无盘 Serve 契约（`PST-SERVE-01`）与 `SERVE_RUNTIME_ENV` 零破坏。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve` 的事件流、统一 `/api` 契约指纹与平台治理能力全面与 `tansr-api` `contract-v0.33` 对齐。**迁移**：无。
+- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` TPR 治理运行时与 `api-manifest` r29（TPR-06 / TPR-07 / TPR-08，contract-v0.33）**：同步内嵌 TWP 权威计量事件关联锚与观测态字段（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`usage.missingFields`、`settlementNotice`）、受控续票错码与非聊天上下文契约，并再生 `contract/api-manifest.json`（revision 29）与 `src/api/manifest.generated.ts`。无盘 Serve 契约（`PST-SERVE-01`）与 `SERVE_RUNTIME_ENV` 零破坏（注：`onRenewTurnGrant` / `onDiscardUnusedGrant` / `onUsageObservation` 为 `@tansr/sdk` `CreateSessionOptions` 钩子，`@tansr/serve` 当前公开钩子仍为 `authorizeTurn`）。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve` 的事件流、统一 `/api` 契约指纹与平台治理能力全面与 `tansr-api` `contract-v0.33` 对齐。**迁移**：无。
 
 ## 0.19.0 — 2026-12-02
 
@@ -31,11 +31,11 @@
 
 ## 0.18.0 — 2026-12-01
 
-已发布（源码 `18a5b014`，npm `@tansr/serve@0.18.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.18.0.md`](../../doc/release/serve-0.18.0.md)）。相对 `@tansr/serve@0.17.0` 公共导出集实测 **+6 / −0 / ~3**（零删除），会话合同 `MANIFEST` 升至 revision 17，统一 API `api-manifest` 升至 revision 27（围栏操作目录 87 → 89），按 0.x 规则推进 minor。
+已发布（源码 `18a5b014`，npm `@tansr/serve@0.18.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.18.0.md`](../../doc/release/serve-0.18.0.md)）。相对 `@tansr/serve@0.17.0` 公共导出集实测 **+6 / −0 / ~3**（零删除），会话合同 `MANIFEST` 升至 revision 17，统一 API `api-manifest` 升至 revision 27（操作目录 91 → 93），按 0.x 规则推进 minor。
 
 - **实时吊销停重铸与受控待重放 HTTP / 统一 API 入口（TUC-04，contract-v0.32）**：
   - `refreshingFetch` 在收到 401 携 `APP_TOKEN_NON_RETRYABLE_REASONS`（`'turn_revoked'` / `'user_not_authorized'`）时仅逐出本地令牌缓存、**零自动重铸**，杜绝停权后静默续票绕过（传统会话级 `'revoked'` 与 `'expired'` 按 `V-C-23` 保持单次重铸兼容）。
-  - 会话详情与状态投影（`/v2/sessions/:id`、`/v2/sessions/:id/state` 与统一 `/api` 同义端点）加法暴露可选 `pendingReplay`；新增 `POST /v2/sessions/:id/replay-pending-turn`（支持 `{ acknowledgeSideEffects?: boolean }`）与 `DELETE /v2/sessions/:id/pending-replay`，并同步登记至统一 `/api` 围栏操作 `session.pending_replay.replay` / `session.pending_replay.discard`（`api-manifest` r27）。
+  - 会话详情投影（`GET /v2/sessions/:id` 与统一 `/api` 同义端点 `GET /api/sessions/:id`）加法暴露可选 `pendingReplay`（`PendingReplaySummary`，含 `turn`、`controlState`、`dimension`、`cutoffPhase`、`hasExecutedTools`、`executedTools` 等）；新增 `POST /v2/sessions/:id/replay-pending-turn`（支持 `{ acknowledgeSideEffects?: boolean }`，成功返 `202 { sessionId, accepted: true, turn }`）与 `DELETE /v2/sessions/:id/pending-replay`（成功返 `200 { sessionId, discarded }`），并同步登记至统一 `/api` 操作 `session.pending_replay.replay` / `session.pending_replay.discard`（`api-manifest` r27）。
   - `AgentServeSession` 工厂适配层完整转发 `pendingReplay` / `replayPendingTurn` / `discardPendingReplay` 并维持单持有者所有权校验。
   - **对你意味着**：自托管 `@tansr/serve` 支持端到端实时吊销与受控截断后的安全整条重放，既有 `/v2` 与 `/api` 调用方零破坏。**迁移**：对 `turn.aborted.reason` 做封闭枚举的客户端须容忍 `'authorization_revoked'` 与 `'usage_limit_reached'`。
 
