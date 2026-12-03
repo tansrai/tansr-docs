@@ -9,6 +9,14 @@
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.11.0 之前的历史见 git(`git log -- packages/sdk`)。
 `tansr` 命令行 / `serve` 宿主面分别见仓根 `CHANGELOG.md` 与 `packages/server/CHANGELOG.md`(三包同律,`doc/release/README.md`)。
 
+## 0.26.0 — 2026-12-03
+
+已发布（源码 `d1b59964`，npm `@tansr/sdk@0.26.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.26.0.md`](../../doc/release/sdk-0.26.0.md)；git tag `@tansr/sdk@0.26.0` 按 D24 本地留档不推）。相对 `@tansr/sdk@0.25.0` 导出集实测 **+15 / −0 / ~11**（零删除），会话合同 `MANIFEST` 升至 revision 18，OpenAPI 随包契约同步至 `contract-v0.33`，按 0.x 规则推进 minor。
+
+- **端到端用量观测通道（TPR-06，contract-v0.33）**：`CreateSessionOptions` 与 `AssemblePlatformModelOptions` 新增可选 `onUsageObservation` 回调并导出 `UsageObservationEvent`，将每轮模型调用的 `usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`turnId`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState` 与 `missingFields` 沿 TWP SSE/wire、内核与 SDK 完整透传（并明确标识 `settlementNotice: 'observational_only'`）。**对你意味着**：应用可在无需外挂代理的情况下按单次推理请求精确关联平台权威账务事件与缺测状态。**迁移**：无。
+- **受控轮内短票续期、未使用票证回收与终态错码归一化（TPR-07）**：新增 `renewTurnGrant` / `onUnusedGrant` 钩子、`AppGrantConstraints` / `AppGrantConstraintsSchema`、`AppTokenRenewRequest` / `AppTokenRenewRequestSchema`、`TurnRenewalContext` / `TurnRenewalResult`、`UnusedGrantDiscardContext` 及强类型错误 `TurnGrantExpiredError`、`TurnGrantRevokedError`、`TurnRenewalFailedError`、`TurnOutcomeUnknownError`；对已撤销、已耗尽或已过期的受控授权码恒不静默重试，并在发送前中止时将未消费短票精确通知宿主回收。**对你意味着**：长工具循环可在单轮内按策略续票而无需整轮重放，同时彻底杜绝授权失效后的静默重试与未消费票证泄露。**迁移**：消费 `SdkErrorCode` 的调用方按需处理新增授权/续票错误码；未启用续票钩子的既有调用方保持 100% 兼容。
+- **非聊天任务轮次上下文绑定与显式取消/关流（TPR-07 / TPR-08）**：`PlatformNonchatClient` 与 `NonchatSubmitOptions` 支持绑定 `NonchatTurnContext`（会话、轮次与账单追踪上下文），并新增 `cancelTask`（`NonchatCancelResult`）与 `closeRealtimeSession`（`RealtimeCloseResult`）显式生命周期接口。**对你意味着**：图像/语音/实时等非聊天能力与对话主链路共用统一的按轮治理与实时中止契约。**迁移**：无。
+
 ## 0.25.0 — 2026-12-02
 
 已发布（源码 `9b70e230`，npm `@tansr/sdk@0.25.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.25.0.md`](../../doc/release/sdk-0.25.0.md)；git tag `@tansr/sdk@0.25.0` 按 D24 本地留档不推）。新增 `clearSessionViewPendingReplay`、`SessionView.clearPendingReplay`、`SessionStore.recordPendingReplay` 与 `SessionRecordMeta.pendingReplay`，实现 D4 视图/持久化闭环与 D6 控制面/执行面双通道令牌分离，按 0.x 规则推进 minor。

@@ -10,6 +10,12 @@
 迁移方式」并括注卡号(FX-X-nn)与波次(W1–W4);事实源 = 各波收编回执 `doc/report/十王修案-W{1,2,3,4}-收编回执-*.md` §一与泳道终报。
 0.2.0 之前的历史见 git(`git log -- packages/cli`)。
 
+## 0.17.0 — 2026-12-03
+
+已发布（源码 `d1b59964`，npm `@tansr/cli@0.17.0` dist-tag `latest` + OSS SEA `https://bash.tansr.com` `linux-x64` / `linux-arm64`；正式回执见 [`doc/release/cli-0.17.0.md`](doc/release/cli-0.17.0.md) 与 [`doc/release/REL-SEA-0.17.0-回执-2026-12-03.md`](doc/release/REL-SEA-0.17.0-回执-2026-12-03.md)；git tag `v0.17.0` 按 D24 本地留档不推）。因纳入平台与 SDK 通用能力治理（TPR，contract-v0.33）全链路观测、受控轮内续票与非聊天上下文绑定，并内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` / `@tansr/serve@0.20.0`，按 0.x 规则推进 minor 至 0.17.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。
+
+- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` / `@tansr/serve@0.20.0` 与 contract-v0.33 TWP 治理对齐（TPR-06 / TPR-07 / TPR-08）**：CLI 装配与 TWP 传输层透传单次请求级权威关联锚与计量/计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields`、`settlementNotice`），内置 `tansr serve` 同步升级至 `api-manifest` r29 与会话合同 `MANIFEST` r18，并对齐 `tansr-api` `tpr-v1` 能力面与细粒度吊销/续票错误语义。**对你意味着**：CLI 与内置 `tansr serve` 升级即具备与 `tansr-api` 最新平台治理契约端到端兼容的全量观测与受控续票能力。**迁移**：无。
+
 ## 0.16.0 — 2026-12-02
 
 已发布（源码 `9b70e230`，npm `@tansr/cli@0.16.0` dist-tag `latest` + OSS SEA `https://bash.tansr.com` `linux-x64` / `linux-arm64`；正式回执见 [`doc/release/cli-0.16.0.md`](doc/release/cli-0.16.0.md) 与 [`doc/release/REL-SEA-0.16.0-回执-2026-12-02.md`](doc/release/REL-SEA-0.16.0-回执-2026-12-02.md)；git tag `v0.16.0` 按 D24 本地留档不推）。因补齐受控终止原因四语文案呈现并内嵌 `@tansr/sdk@0.25.0` / `@tansr/serve@0.19.0`（D3/D4/D6 全闭环修复），按 0.x 规则推进 minor 至 0.16.0。仓根 `package.json` bump 同笔 `pnpm release:sync-recipes --write`。

@@ -10,6 +10,12 @@
 (sdk 面见 `packages/sdk/CHANGELOG.md`)。版本号 = `packages/server/package.json`(包目录 `server`,发布名 `@tansr/serve`);
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.6.0 之前的历史见 git(`git log -- packages/server`)。
 
+## 0.20.0 — 2026-12-03
+
+已发布（源码 `d1b59964`，npm `@tansr/serve@0.20.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.20.0.md`](../../doc/release/serve-0.20.0.md)；git tag `@tansr/serve@0.20.0` 按 D24 本地留档不推）。相对 `@tansr/serve@0.19.0` 公共导出集实测 **+0 / −0 / ~4**（`InputAcceptanceListSchema`、`InputAcceptanceQuerySchema`、`InputAcceptanceReceiptSchema`、`MessagesBodySchema` 随底层 protocol 观测 schema 加法更新；零删除），会话合同 `MANIFEST` 升至 revision 18，统一 API `api-manifest` 升至 revision 29（93 操作），按 0.x 规则推进 minor。
+
+- **内嵌 `@tansr/protocol@0.6.0` / `@tansr/sdk@0.26.0` TPR 治理运行时与 `api-manifest` r29（TPR-06 / TPR-07 / TPR-08，contract-v0.33）**：同步内嵌 TWP 权威计量事件关联锚与观测态字段（`usageEventId`、`requestId`、`grantId`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields`）、受控续票与非聊天上下文契约，并再生 `contract/api-manifest.json`（revision 29）与 `src/api/manifest.generated.ts`。无盘 Serve 契约（`PST-SERVE-01`）与 `SERVE_RUNTIME_ENV` 零破坏。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve` 的事件流、统一 `/api` 契约指纹与平台治理能力全面与 `tansr-api` `contract-v0.33` 对齐。**迁移**：无。
+
 ## 0.19.0 — 2026-12-02
 
 已发布（源码 `9b70e230`，npm `@tansr/serve@0.19.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.19.0.md`](../../doc/release/serve-0.19.0.md)；git tag `@tansr/serve@0.19.0` 按 D24 本地留档不推）。新增原生按轮授权钩子（`ServeAuthorizeTurnHook` / `ServeTurnAuthorizationContext` / `ServeTurnAuthorizationResult` / `TurnAuthorizationDeniedError`）与 `pendingReplay` 存储持久化（`AgentStoredPendingReplay` / `ServeAgentSessionStore.recordPendingReplay`），按 0.x 规则推进 minor。

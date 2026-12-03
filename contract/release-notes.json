@@ -1,5 +1,16 @@
 {
   "cli": {
+    "0.17.0": {
+      "date": "2026-12-03",
+      "added": [
+        "平台与 SDK 通用能力治理（TPR，contract-v0.33）全链路观测透传：CLI 装配与 TWP 传输层透传单次请求级权威计量关联锚与计费观测态（`usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields` 及 `settlementNotice`）。对你意味着：本地会话与嵌入式集成无需外挂代理即可将模型调用与平台权威计量账单精确关联。迁移：无。"
+      ],
+      "changed": [
+        "内嵌 `@tansr/protocol` 升级至 `0.6.0`、`@tansr/sdk` 升级至 `0.26.0`、`@tansr/serve` 升级至 `0.20.0`（见对应发布说明）：同步支持受控轮内短票续期、未使用票证回收通知、非聊天任务轮次上下文绑定与显式取消，内置 `tansr serve` 统一 API 清单升级至 revision 29（会话合同清单 revision 18）。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/cli` 0.17.0）已于 2026-12-03 与 `@tansr/protocol` 0.6.0、`@tansr/sdk` 0.26.0、`@tansr/serve` 0.20.0、`@tansr/api-client` 0.8.0 同批发布（配套线上 `tansr-api` `contract-v0.33` / `tpr-v1`）。单文件可执行版（Linux x64 / arm64）已同步上架官方分发点（`https://bash.tansr.com`，ed25519 签名），内置 `tansr update` 可直接升级至 0.17.0；Windows 与 macOS 仍以 npm 为官方安装渠道。"
+    },
     "0.16.0": {
       "date": "2026-12-02",
       "added": [
@@ -298,6 +309,19 @@
     }
   },
   "sdk": {
+    "0.26.0": {
+      "date": "2026-12-03",
+      "added": [
+        "端到端用量观测通道（`onUsageObservation`）：`CreateSessionOptions` 与 `AssemblePlatformModelOptions` 新增可选 `onUsageObservation` 回调并公开导出 `UsageObservationEvent`，将每轮模型调用的 `usageEventId`、`requestId`、`parentRequestId`、`attemptNo`、`turnId`、`grantId`、`requestedModel`、`actualModel`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields` 及 `settlementNotice: 'observational_only'` 沿 TWP 传输、内核与 SDK 完整透传。对你意味着：宿主应用可在客户端与服务端对账场景直接按 `usageEventId` 关联平台权威计量记录并区分真实零值与缺测。迁移：无。",
+        "受控轮内短票续期与未使用票证回收：新增 `renewTurnGrant` 与 `onUnusedGrant` 钩子、公开契约与类型（`AppGrantConstraints` / `AppGrantConstraintsSchema` / `AppTokenRenewRequest` / `AppTokenRenewRequestSchema` / `TurnRenewalContext` / `TurnRenewalResult` / `UnusedGrantDiscardContext`）及强类型错误类（`TurnGrantExpiredError`、`TurnGrantRevokedError`、`TurnRenewalFailedError`、`TurnOutcomeUnknownError`）。对已撤销、已耗尽或已过期的授权错码零静默重试，发送前中止时通过 `onUnusedGrant` 通知宿主安全回收未消费短票。对你意味着：长工具循环可在单轮内按策略受控续票而无需整轮重放，并彻底杜绝失效票证静默重试。迁移：消费 `SdkErrorCode` 的调用方按需处理新增授权/续票错误码；未启用续票钩子的存量调用方 100% 兼容。",
+        "非聊天任务轮次上下文绑定与显式取消/关流：`PlatformNonchatClient` 与 `NonchatSubmitOptions` 新增 `NonchatTurnContext` 绑定，并新增 `cancelTask`（返回 `NonchatCancelResult`）与 `closeRealtimeSession`（返回 `RealtimeCloseResult`）显式生命周期控制。对你意味着：图像、语音与实时等非聊天能力与主对话链路共用统一的按轮治理与实时中止契约。迁移：无。"
+      ],
+      "changed": [
+        "会话合同清单同步升至 revision 18，随包 OpenAPI 契约同步至 `contract-v0.33`（平台 `tpr-v1` 治理面）；相对 0.25.0 公共导出集新增 15 项、签名更新 11 项、零删除。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/sdk` 0.26.0）已于 2026-12-03 与 `@tansr/protocol` 0.6.0、`@tansr/serve` 0.20.0、`@tansr/cli` 0.17.0、`@tansr/api-client` 0.8.0 同批发布。"
+    },
     "0.25.0": {
       "date": "2026-12-02",
       "added": [
@@ -577,6 +601,17 @@
     }
   },
   "serve": {
+    "0.20.0": {
+      "date": "2026-12-03",
+      "added": [
+        "内嵌 `@tansr/protocol` 0.6.0 与 `@tansr/sdk` 0.26.0 平台治理运行时（TPR，contract-v0.33）：事件流与统一 `/api` 响应同步纳入单次请求级权威计量关联锚与观测态字段（`usageEventId`、`requestId`、`grantId`、`measurementStatus`、`measurementSource`、`billingState`、`missingFields`）、受控续票错码语义及非聊天轮次上下文契约。对你意味着：自托管 `@tansr/serve` 与 `tansr serve` 升级即与线上 `tansr-api` `contract-v0.33` / `tpr-v1` 治理面端到端对齐。迁移：无。"
+      ],
+      "changed": [
+        "会话合同清单升至 revision 18，统一 API 清单 `api-manifest` 升至 revision 29（93 操作）；相对 0.19.0 公共导出集签名随底层 protocol 观测 schema 加法更新 4 项、零删除，无盘契约与运行时环境变量表零破坏。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/serve` 0.20.0）已于 2026-12-03 与 `@tansr/protocol` 0.6.0、`@tansr/sdk` 0.26.0、`@tansr/cli` 0.17.0、`@tansr/api-client` 0.8.0 同批发布。"
+    },
     "0.19.0": {
       "date": "2026-12-02",
       "added": [

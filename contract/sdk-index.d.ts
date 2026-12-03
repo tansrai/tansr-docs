@@ -925,6 +925,20 @@ declare const IRUsageSchema: z.ZodObject<{
      * 不进本键。
      */
     saved: z.ZodOptional<z.ZodString>;
+    /** 权威账务关联锚与计量/计费状态（纯可选加法，旧签发方缺席零变化）。 */
+    usageEventId: z.ZodOptional<z.ZodString>;
+    requestId: z.ZodOptional<z.ZodString>;
+    parentRequestId: z.ZodOptional<z.ZodString>;
+    attemptNo: z.ZodOptional<z.ZodNumber>;
+    turnId: z.ZodOptional<z.ZodString>;
+    grantId: z.ZodOptional<z.ZodString>;
+    requestedModel: z.ZodOptional<z.ZodString>;
+    actualModel: z.ZodOptional<z.ZodString>;
+    measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+    measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+    billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+    /** 缺测字段显式清单(与真实 0 区分;在场即表明对应字段上游/线协议缺报)。 */
+    missingFields: z.ZodOptional<z.ZodArray<z.ZodEnum<["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"]>, "many">>;
 }, "strip", z.ZodTypeAny, {
     inputTokens: number;
     outputTokens: number;
@@ -934,6 +948,18 @@ declare const IRUsageSchema: z.ZodObject<{
     cacheDeletedInputTokens?: number | undefined;
     dims?: Record<string, number> | undefined;
     saved?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    turnId?: string | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+    missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
 }, {
     inputTokens: number;
     outputTokens: number;
@@ -943,6 +969,18 @@ declare const IRUsageSchema: z.ZodObject<{
     cacheDeletedInputTokens?: number | undefined;
     dims?: Record<string, number> | undefined;
     saved?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    turnId?: string | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+    missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
 }>;
 /** 归一化用量(IRUsageSchema 推导)。 */
 type IRUsage = z.infer<typeof IRUsageSchema>;
@@ -1286,6 +1324,20 @@ declare const IRStreamEventSchema: z.ZodDiscriminatedUnion<"t", [z.ZodObject<{
          * 不进本键。
          */
         saved: z.ZodOptional<z.ZodString>;
+        /** 权威账务关联锚与计量/计费状态（纯可选加法，旧签发方缺席零变化）。 */
+        usageEventId: z.ZodOptional<z.ZodString>;
+        requestId: z.ZodOptional<z.ZodString>;
+        parentRequestId: z.ZodOptional<z.ZodString>;
+        attemptNo: z.ZodOptional<z.ZodNumber>;
+        turnId: z.ZodOptional<z.ZodString>;
+        grantId: z.ZodOptional<z.ZodString>;
+        requestedModel: z.ZodOptional<z.ZodString>;
+        actualModel: z.ZodOptional<z.ZodString>;
+        measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+        measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+        billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+        /** 缺测字段显式清单(与真实 0 区分;在场即表明对应字段上游/线协议缺报)。 */
+        missingFields: z.ZodOptional<z.ZodArray<z.ZodEnum<["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"]>, "many">>;
     }, "strip", z.ZodTypeAny, {
         inputTokens: number;
         outputTokens: number;
@@ -1295,6 +1347,18 @@ declare const IRStreamEventSchema: z.ZodDiscriminatedUnion<"t", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }, {
         inputTokens: number;
         outputTokens: number;
@@ -1304,6 +1368,18 @@ declare const IRStreamEventSchema: z.ZodDiscriminatedUnion<"t", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }>>;
     ttftMs: z.ZodOptional<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
@@ -1318,6 +1394,18 @@ declare const IRStreamEventSchema: z.ZodDiscriminatedUnion<"t", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     } | undefined;
     ttftMs?: number | undefined;
 }, {
@@ -1332,6 +1420,18 @@ declare const IRStreamEventSchema: z.ZodDiscriminatedUnion<"t", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     } | undefined;
     ttftMs?: number | undefined;
 }>, z.ZodObject<{
@@ -2123,6 +2223,18 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         cacheDeletedInputTokens: z.ZodOptional<z.ZodNumber>;
         dims: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
         saved: z.ZodOptional<z.ZodString>;
+        usageEventId: z.ZodOptional<z.ZodString>;
+        requestId: z.ZodOptional<z.ZodString>;
+        parentRequestId: z.ZodOptional<z.ZodString>;
+        attemptNo: z.ZodOptional<z.ZodNumber>;
+        turnId: z.ZodOptional<z.ZodString>;
+        grantId: z.ZodOptional<z.ZodString>;
+        requestedModel: z.ZodOptional<z.ZodString>;
+        actualModel: z.ZodOptional<z.ZodString>;
+        measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+        measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+        billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+        missingFields: z.ZodOptional<z.ZodArray<z.ZodEnum<["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"]>, "many">>;
     }, "strip", z.ZodTypeAny, {
         inputTokens: number;
         outputTokens: number;
@@ -2132,6 +2244,18 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }, {
         inputTokens: number;
         outputTokens: number;
@@ -2141,6 +2265,18 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }>;
     costUsd: z.ZodOptional<z.ZodNumber>;
     /**
@@ -2174,6 +2310,19 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
      * 须同步,勿单侧改词。
      */
     purpose: z.ZodOptional<z.ZodString>;
+    /** 权威计量事件关联锚与计量/计费观测态（纯可选加法，消费方忽略无害）。 */
+    usageEventId: z.ZodOptional<z.ZodString>;
+    requestId: z.ZodOptional<z.ZodString>;
+    parentRequestId: z.ZodOptional<z.ZodString>;
+    attemptNo: z.ZodOptional<z.ZodNumber>;
+    grantId: z.ZodOptional<z.ZodString>;
+    requestedModel: z.ZodOptional<z.ZodString>;
+    actualModel: z.ZodOptional<z.ZodString>;
+    measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+    measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+    billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+    /** 显式提示本事件仅供前端/宿主观测展示，不作为权威结算真值。 */
+    settlementNotice: z.ZodOptional<z.ZodLiteral<"observational_only">>;
 }, "strip", z.ZodTypeAny, {
     type: "cost.usage.updated";
     model: string;
@@ -2186,13 +2335,36 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     };
     provider?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
     agentId?: string | undefined;
     costUsd?: number | undefined;
     contextWindowTokens?: number | undefined;
     toolUseId?: string | undefined;
     purpose?: string | undefined;
+    settlementNotice?: "observational_only" | undefined;
 }, {
     type: "cost.usage.updated";
     model: string;
@@ -2205,13 +2377,36 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     };
     provider?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
     agentId?: string | undefined;
     costUsd?: number | undefined;
     contextWindowTokens?: number | undefined;
     toolUseId?: string | undefined;
     purpose?: string | undefined;
+    settlementNotice?: "observational_only" | undefined;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"cost.cache_miss">;
     model: z.ZodString;
@@ -2239,13 +2434,13 @@ declare const EventBodySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
     provider: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     type: "cost.model.mismatch";
-    requested: string;
     actual: string;
+    requested: string;
     provider?: string | undefined;
 }, {
     type: "cost.model.mismatch";
-    requested: string;
     actual: string;
+    requested: string;
     provider?: string | undefined;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"cost.provider.switched">;
@@ -3174,6 +3369,18 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
         cacheDeletedInputTokens: z.ZodOptional<z.ZodNumber>;
         dims: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
         saved: z.ZodOptional<z.ZodString>;
+        usageEventId: z.ZodOptional<z.ZodString>;
+        requestId: z.ZodOptional<z.ZodString>;
+        parentRequestId: z.ZodOptional<z.ZodString>;
+        attemptNo: z.ZodOptional<z.ZodNumber>;
+        turnId: z.ZodOptional<z.ZodString>;
+        grantId: z.ZodOptional<z.ZodString>;
+        requestedModel: z.ZodOptional<z.ZodString>;
+        actualModel: z.ZodOptional<z.ZodString>;
+        measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+        measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+        billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+        missingFields: z.ZodOptional<z.ZodArray<z.ZodEnum<["inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"]>, "many">>;
     }, "strip", z.ZodTypeAny, {
         inputTokens: number;
         outputTokens: number;
@@ -3183,6 +3390,18 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }, {
         inputTokens: number;
         outputTokens: number;
@@ -3192,6 +3411,18 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     }>;
     costUsd: z.ZodOptional<z.ZodNumber>;
     /**
@@ -3225,6 +3456,19 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
      * 须同步,勿单侧改词。
      */
     purpose: z.ZodOptional<z.ZodString>;
+    /** 权威计量事件关联锚与计量/计费观测态（纯可选加法，消费方忽略无害）。 */
+    usageEventId: z.ZodOptional<z.ZodString>;
+    requestId: z.ZodOptional<z.ZodString>;
+    parentRequestId: z.ZodOptional<z.ZodString>;
+    attemptNo: z.ZodOptional<z.ZodNumber>;
+    grantId: z.ZodOptional<z.ZodString>;
+    requestedModel: z.ZodOptional<z.ZodString>;
+    actualModel: z.ZodOptional<z.ZodString>;
+    measurementStatus: z.ZodOptional<z.ZodEnum<["actual", "estimated", "unknown"]>>;
+    measurementSource: z.ZodOptional<z.ZodEnum<["provider_reported", "platform_estimated", "unknown"]>>;
+    billingState: z.ZodOptional<z.ZodEnum<["settled", "estimated", "unbillable", "refunded", "unknown"]>>;
+    /** 显式提示本事件仅供前端/宿主观测展示，不作为权威结算真值。 */
+    settlementNotice: z.ZodOptional<z.ZodLiteral<"observational_only">>;
 }, "strip", z.ZodTypeAny, {
     type: "cost.usage.updated";
     model: string;
@@ -3237,13 +3481,36 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     };
     provider?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
     agentId?: string | undefined;
     costUsd?: number | undefined;
     contextWindowTokens?: number | undefined;
     toolUseId?: string | undefined;
     purpose?: string | undefined;
+    settlementNotice?: "observational_only" | undefined;
 }, {
     type: "cost.usage.updated";
     model: string;
@@ -3256,13 +3523,36 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
         cacheDeletedInputTokens?: number | undefined;
         dims?: Record<string, number> | undefined;
         saved?: string | undefined;
+        usageEventId?: string | undefined;
+        requestId?: string | undefined;
+        parentRequestId?: string | undefined;
+        attemptNo?: number | undefined;
+        turnId?: string | undefined;
+        grantId?: string | undefined;
+        requestedModel?: string | undefined;
+        actualModel?: string | undefined;
+        measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+        measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+        billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
+        missingFields?: ("inputTokens" | "outputTokens" | "cacheReadInputTokens" | "cacheCreationInputTokens")[] | undefined;
     };
     provider?: string | undefined;
+    usageEventId?: string | undefined;
+    requestId?: string | undefined;
+    parentRequestId?: string | undefined;
+    attemptNo?: number | undefined;
+    grantId?: string | undefined;
+    requestedModel?: string | undefined;
+    actualModel?: string | undefined;
+    measurementStatus?: "unknown" | "actual" | "estimated" | undefined;
+    measurementSource?: "unknown" | "provider_reported" | "platform_estimated" | undefined;
+    billingState?: "unknown" | "estimated" | "settled" | "unbillable" | "refunded" | undefined;
     agentId?: string | undefined;
     costUsd?: number | undefined;
     contextWindowTokens?: number | undefined;
     toolUseId?: string | undefined;
     purpose?: string | undefined;
+    settlementNotice?: "observational_only" | undefined;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"cost.cache_miss">;
     model: z.ZodString;
@@ -3290,13 +3580,13 @@ declare const KernelEventSchema: z.ZodIntersection<z.ZodObject<{
     provider: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     type: "cost.model.mismatch";
-    requested: string;
     actual: string;
+    requested: string;
     provider?: string | undefined;
 }, {
     type: "cost.model.mismatch";
-    requested: string;
     actual: string;
+    requested: string;
     provider?: string | undefined;
 }>, z.ZodObject<{
     type: z.ZodLiteral<"cost.provider.switched">;
@@ -8803,10 +9093,13 @@ type ImageInputMode = InputModalityMode;
 
 /** t.usage 计量帧(§4.4;cost/currency/balanceAfter 供状态栏成本/余额段旁路) */
 interface TwpUsageFrame {
-    inTokens: number;
-    outTokens: number;
-    cacheRTokens: number;
-    cacheWTokens: number;
+    /** TPR-06(TR-06-3):缺失/非法字段保持 undefined，严禁静默补 0，必须与真实 0 可区分。 */
+    inTokens?: number;
+    outTokens?: number;
+    cacheRTokens?: number;
+    cacheWTokens?: number;
+    /** TPR-01: 独立思考/推理 token 计数(不从 outTokens 扣减)。 */
+    thinkingTokens?: number;
     cost?: string;
     currency?: string;
     balanceAfter?: string;
@@ -8835,6 +9128,20 @@ interface TwpUsageFrame {
      * 估算,output_truncated=断链输出按已透传内容估算)。
      */
     estimatedReason?: string;
+    /** TPR-06: 权威账务关联锚与计量/计费状态(纯可选加法)。 */
+    usageEventId?: string;
+    requestId?: string;
+    parentRequestId?: string;
+    attemptNo?: number;
+    turnId?: string;
+    grantId?: string;
+    requestedModel?: string;
+    actualModel?: string;
+    measurementStatus?: 'actual' | 'estimated' | 'unknown';
+    measurementSource?: 'provider_reported' | 'platform_estimated' | 'unknown';
+    billingState?: 'settled' | 'estimated' | 'unbillable' | 'refunded' | 'unknown';
+    /** 缺测原始字段清单(仅当主字段缺失或非法时存在)。 */
+    missingFields?: readonly ('inTokens' | 'outTokens' | 'cacheRTokens' | 'cacheWTokens')[];
 }
 /** t.warn 提示帧(balance_low 沿状态栏余额预警既有位;其余码透传消费方) */
 interface TwpWarnFrame {
@@ -9228,6 +9535,8 @@ interface TwpClientOptions {
      * 未接线(离线/逃生)如实缺席,服务端按认证头归账不受影响。
      */
     sessionId?: () => string | undefined;
+    /** TPR-01/04: 可选整轮 turnId 动态供给(undefined = 缺席零字节漂移)。 */
+    turnId?: () => string | undefined;
     /** t.usage 计量帧旁路(cost/balanceAfter → 状态栏成本/余额段) */
     onUsage?: (frame: TwpUsageFrame) => void;
     /** t.warn 提示帧旁路(balance_low 沿状态栏余额预警既有位) */
@@ -16711,7 +17020,7 @@ interface RequestUsageObservation {
     cacheRead: 'positive' | 'zero' | 'unknown';
     cacheWrite: 'positive' | 'zero' | 'unknown';
 }
-/** 缺字段、非安全整数或负计数均不是实报零；不修写原 usage 或旧预算口径。 */
+/** 缺字段、非安全整数、负计数或显式 measurementStatus='unknown' 均不是实报零；不修写原 usage 或旧预算口径。 */
 declare function observeRequestUsage(usage?: IRUsage): RequestUsageObservation;
 /** 只含可公开的枚举／计数；不带前缀、身份、端点摘要或最终请求指纹。 */
 interface RequestObservation extends RequestUsageObservation {
@@ -22848,23 +23157,48 @@ type UsageControlPolicy = z.infer<typeof UsageControlPolicySchema>;
 declare const AppTokenGrantScopeSchema: z.ZodEnum<["session", "turn"]>;
 /** 短期令牌授权作用域类型 */
 type AppTokenGrantScope = z.infer<typeof AppTokenGrantScopeSchema>;
+/** 单凭据显式约束（模型、角色与能力交集收紧，禁止空数组，与平台服务端同源字段名）。 */
+declare const AppGrantConstraintsSchema: z.ZodObject<{
+    allowedModels: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    allowedRoles: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    allowedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+}, "strict", z.ZodTypeAny, {
+    allowedModels?: string[] | undefined;
+    allowedRoles?: string[] | undefined;
+    allowedCapabilities?: string[] | undefined;
+}, {
+    allowedModels?: string[] | undefined;
+    allowedRoles?: string[] | undefined;
+    allowedCapabilities?: string[] | undefined;
+}>;
+/** 单凭据显式约束类型 */
+type AppGrantConstraints = z.infer<typeof AppGrantConstraintsSchema>;
 /** 应用级按轮授权与用量策略 schema */
 declare const AppTokenPolicySchema: z.ZodObject<{
     requireTurnGrant: z.ZodOptional<z.ZodBoolean>;
     requireExplicitUsageControl: z.ZodOptional<z.ZodBoolean>;
     maxTurnTtlSeconds: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    allowTurnRenewal: z.ZodOptional<z.ZodBoolean>;
+    maxTurnDurationSeconds: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    maxActiveGrantsPerTurn: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
 }, "strict", z.ZodTypeAny, {
+    maxTurnDurationSeconds?: number | null | undefined;
     requireTurnGrant?: boolean | undefined;
     requireExplicitUsageControl?: boolean | undefined;
     maxTurnTtlSeconds?: number | null | undefined;
+    allowTurnRenewal?: boolean | undefined;
+    maxActiveGrantsPerTurn?: number | null | undefined;
 }, {
+    maxTurnDurationSeconds?: number | null | undefined;
     requireTurnGrant?: boolean | undefined;
     requireExplicitUsageControl?: boolean | undefined;
     maxTurnTtlSeconds?: number | null | undefined;
+    allowTurnRenewal?: boolean | undefined;
+    maxActiveGrantsPerTurn?: number | null | undefined;
 }>;
 /** 应用级按轮授权与用量策略类型 */
 type AppTokenPolicy = z.infer<typeof AppTokenPolicySchema>;
-/** POST /v1/app-tokens 请求体:终端用户标识 + 可选 TTL / 按轮授权与显式用量策略 */
+/** POST /v1/app-tokens 请求体:终端用户标识 + 可选 TTL / 按轮授权与显式用量策略/单凭据约束 */
 declare const AppTokenRequestSchema: z.ZodObject<{
     endUserId: z.ZodString;
     ttlSeconds: z.ZodOptional<z.ZodNumber>;
@@ -22941,11 +23275,29 @@ declare const AppTokenRequestSchema: z.ZodObject<{
             limit: number;
         };
     }>]>>;
+    constraints: z.ZodOptional<z.ZodObject<{
+        allowedModels: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedRoles: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    }, "strict", z.ZodTypeAny, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }>>;
 }, "strict", z.ZodTypeAny, {
     endUserId: string;
-    sessionId?: string | undefined;
     turnId?: string | undefined;
+    sessionId?: string | undefined;
     ttlSeconds?: number | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
     grantScope?: "turn" | "session" | undefined;
     replayOfTurnId?: string | undefined;
     usageControl?: {
@@ -22967,9 +23319,14 @@ declare const AppTokenRequestSchema: z.ZodObject<{
     } | undefined;
 }, {
     endUserId: string;
-    sessionId?: string | undefined;
     turnId?: string | undefined;
+    sessionId?: string | undefined;
     ttlSeconds?: number | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
     grantScope?: "turn" | "session" | undefined;
     replayOfTurnId?: string | undefined;
     usageControl?: {
@@ -22992,6 +23349,39 @@ declare const AppTokenRequestSchema: z.ZodObject<{
 }>;
 /** POST /v1/app-tokens 请求体类型 */
 type AppTokenRequest = z.infer<typeof AppTokenRequestSchema>;
+/** POST /v1/app-tokens/:grantId/renew 请求体 schema */
+declare const AppTokenRenewRequestSchema: z.ZodObject<{
+    ttlSeconds: z.ZodOptional<z.ZodNumber>;
+    constraints: z.ZodOptional<z.ZodObject<{
+        allowedModels: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedRoles: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    }, "strict", z.ZodTypeAny, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }>>;
+}, "strict", z.ZodTypeAny, {
+    ttlSeconds?: number | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
+}, {
+    ttlSeconds?: number | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
+}>;
+/** 同轮受控续票请求体类型 */
+type AppTokenRenewRequest = z.infer<typeof AppTokenRenewRequestSchema>;
 /** POST /v1/app-tokens 响应体:令牌本体、过期时刻、appId、endUserId 与可选按轮授权回显 */
 declare const AppTokenResponseSchema: z.ZodObject<{
     token: z.ZodString;
@@ -23003,6 +23393,7 @@ declare const AppTokenResponseSchema: z.ZodObject<{
     grantId: z.ZodOptional<z.ZodString>;
     grantScope: z.ZodOptional<z.ZodEnum<["session", "turn"]>>;
     turnId: z.ZodOptional<z.ZodString>;
+    sessionId: z.ZodOptional<z.ZodString>;
     usageControl: z.ZodOptional<z.ZodDiscriminatedUnion<"mode", [z.ZodObject<{
         mode: z.ZodLiteral<"unlimited">;
     }, "strict", z.ZodTypeAny, {
@@ -23072,6 +23463,24 @@ declare const AppTokenResponseSchema: z.ZodObject<{
             limit: number;
         };
     }>]>>;
+    constraints: z.ZodOptional<z.ZodObject<{
+        allowedModels: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedRoles: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+        allowedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
+    }, "strict", z.ZodTypeAny, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }, {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    }>>;
+    renewable: z.ZodOptional<z.ZodBoolean>;
+    parentGrantId: z.ZodOptional<z.ZodString>;
+    turnDeadlineAt: z.ZodOptional<z.ZodString>;
+    configVersion: z.ZodOptional<z.ZodNumber>;
+    idempotentReplay: z.ZodOptional<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
     expiresAt: string;
     endUserId: string;
@@ -23079,6 +23488,13 @@ declare const AppTokenResponseSchema: z.ZodObject<{
     appId: string;
     turnId?: string | undefined;
     grantId?: string | undefined;
+    sessionId?: string | undefined;
+    turnDeadlineAt?: string | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
     grantScope?: "turn" | "session" | undefined;
     usageControl?: {
         mode: "unlimited";
@@ -23097,6 +23513,10 @@ declare const AppTokenResponseSchema: z.ZodObject<{
             limit: number;
         };
     } | undefined;
+    renewable?: boolean | undefined;
+    parentGrantId?: string | undefined;
+    configVersion?: number | undefined;
+    idempotentReplay?: boolean | undefined;
 }, {
     expiresAt: string;
     endUserId: string;
@@ -23104,6 +23524,13 @@ declare const AppTokenResponseSchema: z.ZodObject<{
     appId: string;
     turnId?: string | undefined;
     grantId?: string | undefined;
+    sessionId?: string | undefined;
+    turnDeadlineAt?: string | undefined;
+    constraints?: {
+        allowedModels?: string[] | undefined;
+        allowedRoles?: string[] | undefined;
+        allowedCapabilities?: string[] | undefined;
+    } | undefined;
     grantScope?: "turn" | "session" | undefined;
     usageControl?: {
         mode: "unlimited";
@@ -23122,6 +23549,10 @@ declare const AppTokenResponseSchema: z.ZodObject<{
             limit: number;
         };
     } | undefined;
+    renewable?: boolean | undefined;
+    parentGrantId?: string | undefined;
+    configVersion?: number | undefined;
+    idempotentReplay?: boolean | undefined;
 }>;
 /** POST /v1/app-tokens 响应体类型 */
 type AppTokenResponse = z.infer<typeof AppTokenResponseSchema>;
@@ -23131,12 +23562,12 @@ declare const AppTokenRevokeRequestSchema: z.ZodDiscriminatedUnion<"scope", [z.Z
     grantId: z.ZodString;
     reason: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    scope: "grant";
     grantId: string;
+    scope: "grant";
     reason?: string | undefined;
 }, {
-    scope: "grant";
     grantId: string;
+    scope: "grant";
     reason?: string | undefined;
 }>, z.ZodObject<{
     scope: z.ZodLiteral<"turn">;
@@ -23180,22 +23611,58 @@ declare const AppTokenRevokeResponseSchema: z.ZodObject<{
     turnId: z.ZodOptional<z.ZodString>;
     authEpoch: z.ZodOptional<z.ZodNumber>;
     authorized: z.ZodOptional<z.ZodBoolean>;
+    revocationId: z.ZodOptional<z.ZodString>;
+    stage: z.ZodOptional<z.ZodEnum<["accepted", "persisted", "new_requests_blocked", "in_flight_stopped", "billing_settled"]>>;
+    acceptedAt: z.ZodOptional<z.ZodString>;
+    persistedAt: z.ZodOptional<z.ZodString>;
+    newRequestsBlockedAt: z.ZodOptional<z.ZodString>;
+    inFlightStoppedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    billingSettledAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    inFlightCountAtRevoke: z.ZodOptional<z.ZodNumber>;
+    remainingInFlightCount: z.ZodOptional<z.ZodNumber>;
+    upstreamUncancellableCount: z.ZodOptional<z.ZodNumber>;
+    impliesRefund: z.ZodOptional<z.ZodLiteral<false>>;
+    idempotentReplay: z.ZodOptional<z.ZodBoolean>;
 }, "strict", z.ZodTypeAny, {
     scope: "turn" | "grant" | "end_user";
     revoked: true;
     turnId?: string | undefined;
-    endUserId?: string | undefined;
     grantId?: string | undefined;
+    endUserId?: string | undefined;
+    revocationId?: string | undefined;
+    stage?: "persisted" | "accepted" | "new_requests_blocked" | "in_flight_stopped" | "billing_settled" | undefined;
+    idempotentReplay?: boolean | undefined;
     authEpoch?: number | undefined;
     authorized?: boolean | undefined;
+    acceptedAt?: string | undefined;
+    persistedAt?: string | undefined;
+    newRequestsBlockedAt?: string | undefined;
+    inFlightStoppedAt?: string | null | undefined;
+    billingSettledAt?: string | null | undefined;
+    inFlightCountAtRevoke?: number | undefined;
+    remainingInFlightCount?: number | undefined;
+    upstreamUncancellableCount?: number | undefined;
+    impliesRefund?: false | undefined;
 }, {
     scope: "turn" | "grant" | "end_user";
     revoked: true;
     turnId?: string | undefined;
-    endUserId?: string | undefined;
     grantId?: string | undefined;
+    endUserId?: string | undefined;
+    revocationId?: string | undefined;
+    stage?: "persisted" | "accepted" | "new_requests_blocked" | "in_flight_stopped" | "billing_settled" | undefined;
+    idempotentReplay?: boolean | undefined;
     authEpoch?: number | undefined;
     authorized?: boolean | undefined;
+    acceptedAt?: string | undefined;
+    persistedAt?: string | undefined;
+    newRequestsBlockedAt?: string | undefined;
+    inFlightStoppedAt?: string | null | undefined;
+    billingSettledAt?: string | null | undefined;
+    inFlightCountAtRevoke?: number | undefined;
+    remainingInFlightCount?: number | undefined;
+    upstreamUncancellableCount?: number | undefined;
+    impliesRefund?: false | undefined;
 }>;
 /** 吊销短期令牌或终止终端用户授权的响应体类型 */
 type AppTokenRevokeResponse = z.infer<typeof AppTokenRevokeResponseSchema>;
@@ -24519,6 +24986,8 @@ interface AssemblePlatformModelOptions {
      * (归账兜底在认证头),query 单轮档现维持缺席。
      */
     sessionId?: () => string | undefined;
+    /** 可选整轮 turnId 动态供给（透传至 TwpAdapter meta.turnId）。 */
+    turnId?: () => string | undefined;
     /**
      * 归档会话心跳(410 `session_archived`)旁路:装配期心跳报告「本会话 id 已被平台归档」——消费方
      * (createSession)据此**停止对该 id 的心跳、不重试**,并铸新平台会话 id,下轮 exchange 以新 id 开新会话
@@ -25372,7 +25841,15 @@ type SdkErrorCode =
 /** 调用 replayPendingTurn() 时当前会话不存在待重放的受控轮。 */
  | 'no_pending_replay'
 /** 待重放轮在受控截止前已执行过非只读工具,调用方须显式传 acknowledgeSideEffects:true 确认重放。 */
- | 'replay_side_effect_confirmation_required';
+ | 'replay_side_effect_confirmation_required'
+/** 本轮短期授权已过期（且不可续期或已达整轮时长硬上限）。 */
+ | 'turn_grant_expired'
+/** 本轮短期授权或用户授权已被撤销（不可自动续票或静默重试）。 */
+ | 'turn_grant_revoked'
+/** 宿主受控同轮续票失败或返回非法凭据。 */
+ | 'turn_renewal_failed'
+/** 请求或非聊天任务结果未知，调用方须凭幂等键或任务 ID 查询核对，不得盲目重提。 */
+ | 'turn_outcome_unknown';
 /** SDK 结构化错误基类:`code` 是稳定的可编程分支面,`cause` 携带底层错误(如有) */
 declare class TansrSdkError extends Error {
     readonly code: SdkErrorCode;
@@ -25395,6 +25872,72 @@ declare class SdkLifecycleError extends TansrSdkError {
         cause?: unknown;
         cleanup?: SdkCleanupHandle;
         result?: QueryResult;
+    });
+}
+/** 本轮短期授权已过期（不可续票、未配置续票钩子或已达整轮最长执行时长上限）。 */
+declare class TurnGrantExpiredError extends TansrSdkError {
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly expiresAt: string | undefined;
+    readonly turnDeadlineAt: string | undefined;
+    readonly renewable: boolean;
+    readonly canReplay: boolean;
+    constructor(message: string, options?: {
+        turnId?: string;
+        grantId?: string;
+        expiresAt?: string;
+        turnDeadlineAt?: string;
+        renewable?: boolean;
+        canReplay?: boolean;
+        cause?: unknown;
+    });
+}
+/** 本轮短期授权、整轮或用户已被撤销（绝不静默续票或自动重试）。 */
+declare class TurnGrantRevokedError extends TansrSdkError {
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly revocationId: string | undefined;
+    readonly reason: string | undefined;
+    readonly canReplay: boolean;
+    constructor(message: string, options?: {
+        turnId?: string;
+        grantId?: string;
+        revocationId?: string;
+        reason?: string;
+        canReplay?: boolean;
+        cause?: unknown;
+    });
+}
+/** 宿主受控同轮续票失败（如被策略拒绝、超时或返回空票）。 */
+declare class TurnRenewalFailedError extends TansrSdkError {
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly platformCode: string | undefined;
+    readonly reason: string | undefined;
+    readonly canReplay: boolean;
+    constructor(message: string, options?: {
+        turnId?: string;
+        grantId?: string;
+        platformCode?: string;
+        reason?: string;
+        canReplay?: boolean;
+        cause?: unknown;
+    });
+}
+/** 提交或执行结果未知（超时/断连），调用方须用原幂等键或查询接口核对真值。 */
+declare class TurnOutcomeUnknownError extends TansrSdkError {
+    readonly turnId: string | undefined;
+    readonly grantId: string | undefined;
+    readonly requestId: string | undefined;
+    readonly operationId: string | undefined;
+    readonly reconciliationHint: string | undefined;
+    constructor(message: string, options?: {
+        turnId?: string;
+        grantId?: string;
+        requestId?: string;
+        operationId?: string;
+        reconciliationHint?: string;
+        cause?: unknown;
     });
 }
 
@@ -26033,6 +26576,71 @@ interface TurnAuthorizationResult {
     readonly token: string;
     readonly expiresAt?: string;
     readonly grantId?: string;
+    /** 整轮最长执行截止时刻（ISO-8601）；超出后禁止继续同轮续票。 */
+    readonly turnDeadlineAt?: string;
+    /** 是否允许宿主受控同轮续票（缺省 true；显式 false 时不触发 onRenewTurnGrant）。 */
+    readonly renewable?: boolean;
+}
+/** 同轮受控续票时交付宿主的上下文（SDK 仅通知宿主，绝不自签或延长整轮上限）。 */
+interface TurnRenewalContext {
+    readonly sessionId: string;
+    readonly turnId: string;
+    readonly grantId?: string;
+    readonly reason: 'expiring_soon' | 'expired';
+    readonly expiresAt?: string;
+    readonly turnDeadlineAt?: string;
+    readonly signal: AbortSignal;
+}
+/** 宿主服务端同轮续票结果（同 turnId 共享配额与整轮上限）。 */
+interface TurnRenewalResult {
+    readonly token: string;
+    readonly expiresAt?: string;
+    readonly grantId?: string;
+    readonly turnDeadlineAt?: string;
+    readonly renewable?: boolean;
+}
+/** 取消或关闭期间晚到短票被阻断并弃票的回调上下文。 */
+interface UnusedGrantDiscardContext {
+    readonly sessionId: string;
+    readonly turnId: string;
+    readonly grantId?: string;
+    readonly reason: 'turn_cancelled_before_start' | 'session_closed_before_start' | 'renewal_aborted';
+}
+/** 纯只读观测事件（明确标明非权威结算真值；回调异常与主流程彻底隔离）。 */
+interface UsageObservationEvent {
+    readonly sessionId: string;
+    readonly turnId?: string;
+    readonly seq: number;
+    readonly ts: number;
+    readonly model: string;
+    readonly provider?: string;
+    readonly purpose?: string;
+    readonly agentId?: string;
+    readonly toolUseId?: string;
+    readonly usage: IRUsage;
+    readonly costUsd?: number;
+    readonly usageEventId?: string;
+    readonly requestId?: string;
+    readonly parentRequestId?: string;
+    readonly attemptNo?: number;
+    readonly grantId?: string;
+    readonly requestedModel?: string;
+    readonly actualModel?: string;
+    readonly measurementStatus?: 'actual' | 'estimated' | 'unknown';
+    readonly measurementSource?: 'provider_reported' | 'platform_estimated' | 'unknown';
+    readonly billingState?: 'settled' | 'estimated' | 'unbillable' | 'refunded' | 'unknown';
+    readonly settlementNotice: 'observational_only';
+}
+interface ActiveTurnGrantState {
+    readonly sessionId: string;
+    readonly turnId: string;
+    token: string;
+    grantId?: string;
+    expiresAt?: string;
+    expiresAtMs?: number;
+    turnDeadlineAt?: string;
+    turnDeadlineAtMs?: number;
+    renewable: boolean;
 }
 /** 受控截断轮中已执行过的工具记录(用于重放前副作用安全确认)。 */
 interface PendingReplayToolExecution {
@@ -26124,6 +26732,24 @@ interface CreateSessionOptions {
      * 拒绝/抛出 TurnAuthorizationDeniedError 即拦截起轮并进入待重放状态(pendingReplay)。
      */
     authorizeTurn?: (ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>;
+    /**
+     * 长轮宿主受控同轮续票钩子。当本轮短票临近过期或遇服务端 401 expired 且整轮未超
+     * turnDeadlineAt 时触发（单飞去重）；撤权、禁用或超整轮上限绝不触发本钩子。
+     */
+    onRenewTurnGrant?: (ctx: TurnRenewalContext) => Promise<TurnRenewalResult>;
+    /**
+     * 取消或关闭期间晚到短票阻断通知钩子。当 authorizeTurn 或 onRenewTurnGrant 在轮次
+     * 已取消或会话已关闭后才异步返回令牌时，SDK 绝不激活执行，并立即通知宿主弃票或回收。
+     */
+    onDiscardUnusedGrant?: (ctx: UnusedGrantDiscardContext) => void | Promise<void>;
+    /** 同轮短票主动续期提前量（毫秒，缺省 15_000 ms；须 ≥0）。 */
+    turnRenewalLeadMs?: number;
+    /**
+     * 纯观测用量回调（覆盖主循环、多步工具、子代理、压缩与失败部分用量全路径）。
+     * 明确标记 settlementNotice='observational_only'，任何同步抛错或异步 reject 均彻底隔离，
+     * 绝不影响主对话、工具执行、历史提交或计费状态。
+     */
+    onUsageObservation?: (observation: UsageObservationEvent) => void | Promise<void>;
     /**
      * 平台提示帧承接(仅令牌档产生;其余档恒不触发)。平台以 t.warn 结构化告知非致命降级
      * (如 thinking_unavailable_on_face:思考被请求而当前供应商面无从外露,回答照常仅无思考;
@@ -26549,9 +27175,12 @@ interface AgentSessionInit {
     }) => void;
     /** 会话级中断信号:abort → close;监听在 close 时解除。已 aborted 的信号由 createSession 直接 close */
     signal?: AbortSignal;
-    /** TUC-04:按轮授权钩子与当前轮令牌注入槽 + 工具只读判定器。 */
+    /** TUC-04 + TPR-07:按轮授权钩子、活跃短票元信息槽、弃票通知与观测回调。 */
     authorizeTurn?: (ctx: TurnAuthorizationContext) => Promise<TurnAuthorizationResult>;
     setActiveTurnToken?: (token: string | undefined) => void;
+    setActiveTurnGrant?: (grant: ActiveTurnGrantState | undefined) => void;
+    onDiscardUnusedGrant?: (ctx: UnusedGrantDiscardContext) => void | Promise<void>;
+    onUsageObservation?: (observation: UsageObservationEvent) => void | Promise<void>;
     /** TUC-04:解析当前平台上行 meta.sessionId(token 档下为平台会话 ULID,缺席回落本地 sessionId)。 */
     getPlatformSessionId?: () => string | undefined;
     isToolReadOnly?: (toolName: string) => boolean | undefined;
@@ -28919,21 +29548,21 @@ declare const NonchatTaskSchema: z.ZodEffects<z.ZodObject<{
         state: z.ZodEnum<["unreserved", "reserved", "settled", "refunded", "unknown"]>;
         cost: z.ZodNullable<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     }, {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     }>;
 }, "strict", z.ZodTypeAny, {
     status: "unknown" | "running" | "failed" | "preparing" | "accepted" | "succeeded";
     model: string;
+    requestId: string;
     protocol: "nonchat-operations-v1";
     taskId: string;
-    requestId: string;
     operation: "rerank" | "embeddings" | "document.parse" | "document.extract" | "document.redact" | "music.generate" | "music.upload" | "music.cover" | "music.lyrics" | "music.style" | "music.separate" | "sound.generate" | "voice.create" | "voice.refresh" | "voice.delete" | "realtime.session";
     billing: {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     };
     pollIntervalMs: number;
@@ -28945,12 +29574,12 @@ declare const NonchatTaskSchema: z.ZodEffects<z.ZodObject<{
 }, {
     status: "unknown" | "running" | "failed" | "preparing" | "accepted" | "succeeded";
     model: string;
+    requestId: string;
     protocol: "nonchat-operations-v1";
     taskId: string;
-    requestId: string;
     operation: "rerank" | "embeddings" | "document.parse" | "document.extract" | "document.redact" | "music.generate" | "music.upload" | "music.cover" | "music.lyrics" | "music.style" | "music.separate" | "sound.generate" | "voice.create" | "voice.refresh" | "voice.delete" | "realtime.session";
     billing: {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     };
     pollIntervalMs: number;
@@ -28962,12 +29591,12 @@ declare const NonchatTaskSchema: z.ZodEffects<z.ZodObject<{
 }>, {
     status: "unknown" | "running" | "failed" | "preparing" | "accepted" | "succeeded";
     model: string;
+    requestId: string;
     protocol: "nonchat-operations-v1";
     taskId: string;
-    requestId: string;
     operation: "rerank" | "embeddings" | "document.parse" | "document.extract" | "document.redact" | "music.generate" | "music.upload" | "music.cover" | "music.lyrics" | "music.style" | "music.separate" | "sound.generate" | "voice.create" | "voice.refresh" | "voice.delete" | "realtime.session";
     billing: {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     };
     pollIntervalMs: number;
@@ -28979,12 +29608,12 @@ declare const NonchatTaskSchema: z.ZodEffects<z.ZodObject<{
 }, {
     status: "unknown" | "running" | "failed" | "preparing" | "accepted" | "succeeded";
     model: string;
+    requestId: string;
     protocol: "nonchat-operations-v1";
     taskId: string;
-    requestId: string;
     operation: "rerank" | "embeddings" | "document.parse" | "document.extract" | "document.redact" | "music.generate" | "music.upload" | "music.cover" | "music.lyrics" | "music.style" | "music.separate" | "sound.generate" | "voice.create" | "voice.refresh" | "voice.delete" | "realtime.session";
     billing: {
-        state: "unknown" | "settled" | "reserved" | "unreserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved" | "unreserved";
         cost: string | null;
     };
     pollIntervalMs: number;
@@ -29504,10 +30133,10 @@ declare const RealtimeSessionStateSchema: z.ZodObject<{
         state: z.ZodEnum<["settled", "refunded", "reserved", "unknown"]>;
         cost: z.ZodNullable<z.ZodString>;
     }, "strict", z.ZodTypeAny, {
-        state: "unknown" | "settled" | "reserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved";
         cost: string | null;
     }, {
-        state: "unknown" | "settled" | "reserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved";
         cost: string | null;
     }>;
     errorCode: z.ZodOptional<z.ZodString>;
@@ -29521,7 +30150,7 @@ declare const RealtimeSessionStateSchema: z.ZodObject<{
     updatedAt: string;
     taskId: string;
     billing: {
-        state: "unknown" | "settled" | "reserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved";
         cost: string | null;
     };
     errorCode?: string | undefined;
@@ -29535,7 +30164,7 @@ declare const RealtimeSessionStateSchema: z.ZodObject<{
     updatedAt: string;
     taskId: string;
     billing: {
-        state: "unknown" | "settled" | "reserved" | "refunded";
+        state: "unknown" | "settled" | "refunded" | "reserved";
         cost: string | null;
     };
     errorCode?: string | undefined;
@@ -29596,10 +30225,36 @@ interface NonchatCallOptions {
     signal?: AbortSignal;
     timeoutMs?: number;
 }
+/** 非聊天提交的可选业务归属上下文（与整轮/会话归因透传）。 */
+interface NonchatTurnContext {
+    readonly turnId?: string;
+    readonly sessionId?: string;
+}
 /** 提交非聊天操作所需的稳定幂等键与调用选项。 */
 interface NonchatSubmitOptions extends NonchatCallOptions {
     /** 同一逻辑提交始终保留本键；连接丢失后只能用原键原输入核对。 */
     idempotencyKey: string;
+    /** 可选整轮/会话归属上下文（随请求头透传至服务端，冲突时服务端显式拒绝）。 */
+    turnContext?: NonchatTurnContext;
+}
+/** 非聊天任务显式取消后的结果（取消不等于退款，`impliesRefund` 恒为 `false`）。 */
+interface NonchatCancelResult {
+    readonly taskId: string;
+    readonly status: string;
+    readonly cancelRequested: boolean;
+    readonly cancelPolicy: 'cancellable' | 'best_effort' | 'upstream_uncancellable';
+    readonly upstreamUncancellable: boolean;
+    readonly impliesRefund: false;
+    readonly idempotentReplay?: boolean;
+}
+/** 实时语音会话显式关闭后的结果（关闭不等于退款，`impliesRefund` 恒为 `false`）。 */
+interface RealtimeCloseResult {
+    readonly sessionId: string;
+    readonly closed: true;
+    readonly status: string;
+    readonly closedAt?: string;
+    readonly impliesRefund: false;
+    readonly idempotentReplay?: boolean;
 }
 /** 查询原任务时的取消、时限与轮询次数上限。 */
 interface NonchatWaitOptions extends NonchatCallOptions {
@@ -29643,6 +30298,8 @@ interface PlatformNonchatClient {
     deleteDocumentUpload(uploadRef: string, options?: NonchatCallOptions): Promise<void>;
     createRealtimeSession(input: RealtimeSessionInput, options: NonchatSubmitOptions): Promise<RealtimeSessionSubmission>;
     getRealtimeSession(sessionId: string, options?: NonchatCallOptions): Promise<RealtimeSessionState>;
+    /** 显式关闭实时会话(幂等,释放连接并进入计费收口,绝不伪造退款语义)。 */
+    closeRealtimeSession(sessionId: string, options?: NonchatCallOptions): Promise<RealtimeCloseResult>;
     /** 经校验的同源连接材料，供支持headers的原生WS工厂单次消费；不自动连接或重连。 */
     realtimeConnectionOptions(submission: RealtimeSessionSubmission): RealtimeConnectionOptions;
     submit<Operation extends NonchatOperation>(operation: Operation, input: NonchatInput<Operation>, options: NonchatSubmitOptions): Promise<PlatformNonchatTask<NonchatResult<Operation>>>;
@@ -29652,6 +30309,8 @@ interface PlatformNonchatClient {
     music(input: MusicOperationInput, options: NonchatSubmitOptions): Promise<PlatformNonchatTask>;
     voice(input: VoiceOperationInput, options: NonchatSubmitOptions): Promise<PlatformNonchatTask>;
     getTask(taskId: string, options?: NonchatCallOptions): Promise<PlatformNonchatTask>;
+    /** 显式取消非聊天任务(若上游不可取消则如实返回 upstreamUncancellable,恒不伪造退款)。 */
+    cancelTask(taskId: string, options?: NonchatCallOptions): Promise<NonchatCancelResult>;
     /** 只查询原任务；unknown/failed/succeeded 都停止轮询，资金状态依然以 billing 为准。 */
     wait<Result>(task: PlatformNonchatTask<Result>, options?: NonchatWaitOptions): Promise<NonchatWaitResult<Result>>;
     /** 现役媒体任务合同，返回形与 /operations 不混用；不回落为第二次同步提交。 */
@@ -29965,5 +30624,5 @@ declare function createApplicationPromptRefresher(options: {
  */
 declare function createSession(options?: CreateSessionOptions): Promise<AgentSession>;
 
-export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_NON_RETRYABLE_REASONS, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppEndUserControlPutRequestSchema, AppEndUserControlResponseSchema, AppPlatformSchema, AppQuotaSchema, AppTokenGrantScopeSchema, AppTokenPolicySchema, AppTokenRequestSchema, AppTokenResponseSchema, AppTokenRevokeRequestSchema, AppTokenRevokeResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, TurnAuthorizationDeniedError, TurnIdSchema, UnavailableChannel, UsageControlPolicySchema, UsageDimensionLimitSchema, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, clearSessionViewPendingReplay, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isNonRetryableAppTokenReason, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
-export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppEndUserControlPutRequest, AppEndUserControlResponse, AppPlatform, AppQuota, AppTokenGrantScope, AppTokenPolicy, AppTokenRejectReason, AppTokenRequest, AppTokenResponse, AppTokenRevokeRequest, AppTokenRevokeResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PendingReplayToolExecution, PendingReplayTurn, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, ReplayPendingTurnOptions, ReplayPendingTurnResult, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewPendingReplay, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TurnAuthorizationContext, TurnAuthorizationResult, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UsageControlPolicy, UsageDimensionLimit, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };
+export { ADJUDICATION_CONSULT_TOKEN_ESTIMATE, ADJUDICATION_POSTURES, ADJUDICATOR_TIERS, ADJUDICATOR_UNAVAILABLE_WARNING, APP_PLATFORMS, APP_PLATFORM_TOPOLOGY, APP_SDK_CONTRACT_VERSION, APP_SINGLE_STAGE_INSTRUCTION, APP_SINGLE_STAGE_PROTOCOL_FINGERPRINT, APP_TOKEN_NON_RETRYABLE_REASONS, APP_TOKEN_PLACEHOLDER_ENV, APP_TOKEN_PLACEHOLDER_VALUE, APP_TOKEN_REJECT_REASONS, APP_TOKEN_TRANSIENT_REASONS, AdjudicatorTierSchema, AgentSession, AppBundlePlanSchema, AppCapabilitiesSchema, AppConfigRequestError, AppEndUserControlPutRequestSchema, AppEndUserControlResponseSchema, AppGrantConstraintsSchema, AppPlatformSchema, AppQuotaSchema, AppTokenGrantScopeSchema, AppTokenPolicySchema, AppTokenRenewRequestSchema, AppTokenRequestSchema, AppTokenResponseSchema, AppTokenRevokeRequestSchema, AppTokenRevokeResponseSchema, CAPABILITY_BIT_TOOL_NAMES, CAPABILITY_PLATFORM_KEYS, CAPABILITY_TOOL_KEYS, CAPABILITY_TOPOLOGIES, CHECKPOINT_EXPORT_FORMAT, CLASSIFIER_PROTOCOL_FINGERPRINT, CLASSIFIER_TIMEOUT_POLICY, CLIENT_FEATURES, DEFAULT_APP_CAPABILITIES, DEFAULT_BUNDLE_CACHE_SCOPE, DEFAULT_BUNDLE_CACHE_TTL_MS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_TURNS, DEVELOPER_ONLY_ADJUDICATOR_WARNING_CODES, DocumentUploadInputSchema, DocumentUploadSchema, EndUserIdSchema, HANDOFF_PROVENANCE_TAG, HEADER_APP_TOKEN, HEADER_CLIENT_FEATURES, IMAGEGEN_TOOL_MAX_N, IMAGEGEN_TOOL_TIMEOUT_MS, ImageGenArgsSchema, ImageGenDataSchema, LOCAL_END_USER_KEY, McpHost, MusicSourceListSchema, MusicSourceSchema, MusicUploadInputSchema, NONCHAT_OPERATION_PATHS, NONCHAT_PROTOCOL, OUTPUT_TAIL_MAX_CHARS, PLAN_ERROR_CODES, PLAN_ERROR_HTTP_STATUS, PLAN_STATUSES, PLAN_TIERS, PLATFORM_MEDIA_PROVIDER_NAME, PLATFORM_SEARCH_PROVIDER_NAME, PlanCapsSchema, PlanStatusSchema, PlanTierSchema, PlatformNonchatError, PlatformRequestError, QueueChannel, REALTIME_SUBPROTOCOL, SEGMENTED_STORE_DEFAULTS, SESSION_NOTICES_MAX, SESSION_RECOVERY_VERSION, SINGLE_STAGE_PROTOCOL_FINGERPRINT, SPEECH_TO_TEXT_TOOL_TIMEOUT_MS, SdkLifecycleError, SequentialToolExecutor, SpeechAudioSchema, SpeechDataSchema, SpeechToTextArgsSchema, StoreError, TANSR_PROVIDER_ID, TEXT_TO_SPEECH_DEFAULT_MAX_CHARS, TEXT_TO_SPEECH_FORMATS, TEXT_TO_SPEECH_TOOL_TIMEOUT_MS, TOKEN_INVALIDATING_CODES, TOOLS_PLATFORM_DEPRECATED_CODE, TOOL_GUIDE_LABEL, TWO_STAGE_TIMEOUT_MS, TansrSdkError, TextToSpeechArgsSchema, TranscriptDataSchema, TranscriptSegmentSchema, TurnAuthorizationDeniedError, TurnGrantExpiredError, TurnGrantRevokedError, TurnIdSchema, TurnOutcomeUnknownError, TurnRenewalFailedError, UnavailableChannel, UsageControlPolicySchema, UsageDimensionLimitSchema, VIDEOGEN_TOOL_MAX_DURATION, VIDEOGEN_TOOL_TIMEOUT_MS, VideoGenArgsSchema, VideoGenDataSchema, VoiceResourceListSchema, VoiceResourceSchema, accumulateUsage, alignHistoryPage, appBundlePricingUpdates, appBundleRegistryConfig, appSingleStageProtocolFingerprintFor, appendUserMessage, applicationPromptFailureMessage, assembleBundleAdjudicator, assembleManagedModel, assemblePlatformModel, assembleSdkSkills, assembleTokenTierAdjudicator, assembleTooling, attachSdkMcp, attachSdkMcpWithDiscover, attachSdkTaskTool, buildClientFromRegistry, buildHandoffSeedMessage, buildSdkToolSet, buildSpillStubText, buildToolGuideSegment, bundleKey, classifierProtocolFingerprintFor, clearSessionViewPendingReplay, countSpeechCharacters, createAppTokenFetch, createApplicationPromptRefresher, createBlockListClassifier, createBundleCache, createChaosBlobStore, createClassifierTranscriptRecorder, createContentAddressedSpillStore, createFileCheckpointStore, createFileMemoryConsolidationHost, createFileMemoryExtractionHost, createFileSessionMigration, createFileSessionStore, createFsBlobStore, createImageGenTool, createMcpHost, createMemoryBlobStore, createMemoryRecallLifecycle, createNarrator, createPlatformAudioClient, createPlatformImageGenProvider, createPlatformNonchatClient, createPlatformSearchProvider, createPlatformSpeechToTextProvider, createPlatformTextToSpeechProvider, createPlatformVideoGenProvider, createRequestObservationTracker, createSdkPermissionGate, createSession, createSessionView, createSingleStageClassifier, createSpeechToTextTool, createTextToSpeechTool, createTwoStageClassifier, createUnavailablePlatformAudioClient, createVideoGenTool, defaultAppCapabilities, defineSkill, defineTool, deriveMemoryRecallLifecycle, describeApplicationPromptFailure, featuresFingerprintOf, fetchAppBundle, fetchTwpFeatures, fetchTwpHeartbeat, handoffSession, hintFor, hostedToolUniverse, inapplicableTrueBits, initialSessionViewState, isNonRetryableAppTokenReason, isPlanErrorCode, isRenderableArtifact, isSessionHistoryStore, isTokenInvalidatingCode, isTransientAppTokenReason, markSourceFailure, normalizeAppCapabilitiesForPlatform, normalizeEtagValue, observeRequestUsage, openSessionStorageStore, parseAppBundle, parseCacheControlMaxAgeMs, parseMediaArtifact, parseSpeechData, parseStage1Output, parseStage2Output, parseTranscriptData, planErrorGuidance, planSpeechInput, planUpgradeUrlOf, platformErrorOf, prepareAdjudication, prepareApplicationPromptTurn, providerSwitchedBody, query, readHandoffProvenance, readHistoryPage, readMigratedFileSessionMaterial, reduceSessionView, renderAppContext, renderCallPayloadDetailed, renderClassifierStagePrompt, renderEngineFacts, requestPlatformAudio, resolveAdjudicationPosture, resolveAdjudicatorGovernance, resolveApplicationSystem, resolveBuiltinSelection, resolveInitialMessages, resolvePlatformSelection, resolveStageHandle, runAgent, runIdleCompaction, runStorageConformance, serializeTimeoutPolicy, setSessionViewDelivery, singleStageProtocolFingerprintFor, sliceHistoryPage, stripThinkingParts, subagentModelResolverOf, toStoreError, toToolDef, topologyOf, topologyToolUniverse, validateAdjudicationOptions, viewStateFromHistory, zeroAppCapabilities };
+export type { ActiveToolStatus, AdjudicationOptions, AdjudicationPosture, AdjudicationWarning, AdjudicatorGovernance, AdjudicatorGovernanceInput, AdjudicatorMoneyFold, AdjudicatorTier, AlignedHistoryPage, Answer, AppBundle, AppBundleAdapterDiagnosticStatus, AppBundleAdjudicator, AppBundleAdjudicatorPolicies, AppBundleBillingAdapterDiagnostic, AppBundleContextScheme, AppBundleGovernance, AppBundleImageModel, AppBundleMediaModel, AppBundleModel, AppBundleModelAdapterDiagnostics, AppBundleModelPricing, AppBundleModelRole, AppBundleModelRoleRevision, AppBundleModelRoleSelection, AppBundleModelRoles, AppBundlePlan, AppBundlePlatformModels, AppBundleRequestAdapterDiagnostic, AppBundleSpeechToTextModel, AppBundleTextToSpeechModel, AppBundleVideoModel, AppCapabilities, AppEndUserControlPutRequest, AppEndUserControlResponse, AppGrantConstraints, AppPlatform, AppQuota, AppTokenGrantScope, AppTokenPolicy, AppTokenRejectReason, AppTokenRenewRequest, AppTokenRequest, AppTokenResponse, AppTokenRevokeRequest, AppTokenRevokeResponse, ApplicationPromptFailure, ApplicationPromptFailureReason, ApplicationPromptInfo, ApplicationPromptRetry, ApplicationPromptSnapshot, ApplicationPromptTurnOptions, AskUserCallback, AssembleBundleAdjudicatorOptions, AssembleManagedModelOptions, AssemblePlatformModelOptions, AssembleToolingAdjudication, AssembleToolingOptions, AssembledBundleAdjudicator, AssembledManagedModel, AssembledPlatformModel, AssembledSkills, AssembledTooling, AttachSdkTaskToolConfig, AudioAsrConstraints, AudioTtsConstraints, BlobListEntry, BlobMeta, BlobStoreCapabilities, BlockListClassifierConfig, BuildSdkToolSetOptions, BuiltinToolName, BundleCache, BundleCacheKey, BundleCacheResolveInput, BundleCacheScope, BundleCacheStats, ByteRange, Capability, CapabilityPlatformKey, CapabilityToolKey, CapabilityTopology, CapabilityTopologyProfile, ChaosBlobStore, ChaosFaults, ChaosStats, Checkpoint, CheckpointInput, CheckpointMeta, CheckpointOptions, CheckpointRetention, CheckpointStore, CheckpointTrigger, ClassifierAssemblyMode, ClassifierLiveStages, ClassifierProtocol, ClassifierStageBudgetOverrides, ClassifierStageHandle, ClassifierTimeoutPolicy, ClassifierTranscriptRecorder, ClientFeature, StoredSessionMeta as ColdStoredSessionMeta, ColdTierEvent, ColdTierEventType, ColdTierStats, CompactNowOptions, CompactNowResult, CompactOptions, CompactResult, CompactionFailureReason, ConfigDiagnostic, ContextBudgetState, CreateBlockListClassifierOptions, CreateBundleCacheOptions, CreateFileCheckpointStoreOptions, CreateFileSessionStoreOptions, CreateImageGenToolOptions, CreatePlatformAudioClientOptions, CreatePlatformImageGenProviderOptions, CreatePlatformNonchatClientOptions, CreatePlatformSearchProviderOptions, CreatePlatformSpeechToTextProviderOptions, CreatePlatformTextToSpeechProviderOptions, CreatePlatformVideoGenProviderOptions, CreateSdkPermissionGateOptions, CreateSessionOptions, CreateSpeechToTextToolOptions, CreateSpillStoreOptions, CreateTextToSpeechToolOptions, CreateVideoGenToolOptions, DecisionSource, DefineSkillOptions, DefineToolOptions, DefinedSkill, DefinedTool, DeliveryConfig, DeriveMemoryRecallLifecycleOptions, DocumentOperationInput, DocumentUpload, DocumentUploadInput, EmbeddingsInput, EmbeddingsResult, ErrorView, EventBody, EventEnvelope, FetchedAppBundle, FileSessionMigration, FileSessionMigrationOptions, ForkOptions, ForkResult, FsBlobStoreOptions, GateDecision, HandoffDraftReviewInput, HandoffDraftReviewResult, HandoffFileInventory, HandoffProvenance, HandoffSessionOptions, HandoffSessionResult, HistoryCommitMeta, HistoryPage, HistoryPageOptions, HistoryRewriteReason, HookOutcomeStatus, IRBlock, IRErrorKind, IRMessage, IRRequest, IRRole, IRStreamEvent, IRSystemSegment, IRToolContent, IRToolDef, IRToolResultBlock, IRUsage, IdleCompactionInput, IdleCompactionResult, ImageGenArgs, ImageGenData, ImageModelConstraints, ImageModelDescriptor, ImportCheckpointOptions, Integrity, JournalKind, JournalRecord, KernelEvent, KernelState, KeyPredicate, LoadConfigOptions, LoadQuery, LoadResult, LoadedConfig, ManagedQueryOptions, McpClientEvent, McpConnectFactory, McpConnection, McpEventObserver, McpHostOptions, McpServerConfig, McpSessionOption, MediaArtifact, MediaHintAudience, MediaHintFace, MediaModelDescriptor, MediaOutputHosting, MemoryBlobStoreOptions, MemoryConsolidationHost, MemoryConsolidationMeta, MemoryExtractionHost, MemoryHostLock, MemoryPendingAnchors, MemoryRecallLifecycle, MemoryRecallLifecycleOptions, MemorySource, ModelCallOptions, ModelClient, ModelTransitionBackup, MusicOperationInput, MusicUploadInput, Narrator, NarratorOptions, NarratorVerbosity, NonchatCallOptions, NonchatCancelResult, NonchatInput, NonchatModelsResponse, NonchatOperation, NonchatResult, NonchatSubmitOptions, NonchatTaskOperation, NonchatTurnContext, NonchatWaitOptions, NonchatWaitResult, OpenSessionStorageStoreOptions, PendingInviteEntry, PendingReplayToolExecution, PendingReplayTurn, PermissionDecision, PermissionGate, PermissionMode, PermissionOptions, PermissionRules, PlanCaps, PlanErrorCode, PlanStatus, PlanTier, PlatformAudioCallOptions, PlatformAudioClient, PlatformAudioFace, PlatformAudioResponse, PlatformCapabilityName, PlatformMediaProviderOptions, PlatformMusicSource, PlatformMusicSourceListResponse, PlatformNonchatClient, PlatformNonchatTask, PlatformOperationModel, PlatformRoleModel, PlatformToolContext, PlatformVideoInput, PlatformVoiceListResponse, PlatformVoiceResource, PlatformWarning, PreparedAdjudication, Pricing, PromptCachingMode, PromptChannel, ProposedToolCall, ProtocolKind, ProviderProfile, PutOptions, PutResult, QueryBeforeCompactContext, QueryBeforeCompactHook, QueryCompactionOptions, QueryCounters, QueryHandle, QueryLifecycleOptions, QueryOptions, QueryResult, ResourceSettleOptions as QuerySettleOptions, ResourceSettlementResult as QuerySettlement, ResourceSettlementFailure as QuerySettlementFailure, Question, QuestionOption, RealtimeCloseResult, RealtimeConnectionOptions, RealtimeHandshake, RealtimeSessionInput, RealtimeSessionState, RealtimeSessionSubmission, RenderPayloadOptions, ReplayPendingTurnOptions, ReplayPendingTurnResult, RequestMeasuredEvent, RequestMeasurementObserver, RequestObservation, RequestObservationTracker, RequestPlatformAudioOptions, RequestUsageObservation, RerankInput, RerankResult, ResolvedBundle, ResolvedModel, RestoreOptions, RestoreResult, RunAgentOptions, SdkCleanupHandle, SdkErrorCode, SdkMcpAttachment, SdkSkillsOptions, SdkToolSet, SdkToolsOptions, SdkToolsetRef, SdkWarning, SegmentBlobStore, SegmentationOptions, SegmentedStorePolicy, SendBlocksResult, SequentialToolHandler, SequentialToolResult, SessionBudgetOptions, SessionCheckpointOptions, SessionContextState, SessionCwdChange, SessionDrainOptions, SessionDrainResult, SessionEventSource, SessionHistoryStore, SessionIndexStore, SessionInputCapabilities, SessionInputContent, SessionInputReceipt, SessionInputRejectCode, SessionInputResult, SessionInputSubmission, SessionInputTarget, SessionLifecycleFailure, SessionLifecyclePhase, SessionMemoryMaintenanceOptions, SessionModelState, SessionNotice, SessionPreparationOptions, SessionPreparationProgress, SessionRecord, SessionRecordMeta, SessionRecoveryPolicy, SessionRecoveryReport, SessionStorageStoreBackend, SessionStorageStoreHandle, SessionStorageStoreIdentity, SessionStore, SessionStoreCommitMeta, SessionStoreCreateInit, SessionStoreForkInput, SessionUserBlock, SessionView, SessionViewDeliveryOptions, SessionViewOptions, SessionViewPendingReplay, SessionViewReducerState, SessionViewSource, SessionViewState, SessionViewStatus, SetCwdResult, SetModelBinding, SkillsFileSystem, SpeakInput, SpeechAudio, SpeechData, SpeechInputPlan, SpeechInputPlanResult, SpeechToTextArgs, SpeechToTextModelDescriptor, SpillEntry, SpillReadLookup, SpillReader, SpillStore, StorageConformanceCase, StorageConformanceOptions, StorageConformanceReport, StoreErrorKind, StoreErrorOptions, StoreInput, StoredSessionMeta, StreamTransform, SubagentMemoryBinding, SubagentMemoryFactory, SubagentMemoryInput, SwitchModelOptions, SwitchModelResult, SystemPromptPolicy, TansrConfig, TerminalReason, TextDeliveryMode, TextToSpeechArgs, TextToSpeechModelDescriptor, ThinkingDeliveryMode, TodoView, TokenInvalidatingCode, Tool, ToolCallPartStatus, ToolCallView, ToolContext, ToolErrorType, ToolExecutionContext, ToolExecutionOutcome, ToolExecutor, ToolExecutorYield, ToolParameterSpec, ToolResult, ToolResultContent, TranscribeInput, TranscriptData, TranscriptSegment, TurnAuthorizationContext, TurnAuthorizationResult, TurnRenewalContext, TurnRenewalResult, TwpHeartbeatResult, UIMessage, UIMessagePart, UITextPart, UIThinkingPart, UIToolCallPart, UnusedGrantDiscardContext, UsageControlPolicy, UsageDimensionLimit, UsageObservationEvent, UsageView, VideoGenArgs, VideoGenData, VideoModelConstraints, VideoModelDescriptor, Visibility, VoiceCreateInput, VoiceOperationInput, VoiceReferenceInput };

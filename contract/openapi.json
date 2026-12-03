@@ -4469,7 +4469,7 @@
             }
           },
           "400": {
-            "description": "bad_request(endUserId / ttlSeconds / usageControl 形制)",
+            "description": "bad_request / validation_failed / constraint_exceeds_app_policy(单凭据约束含空数组、未知项或超出当前应用有效策略)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4489,7 +4489,17 @@
             }
           },
           "403": {
-            "description": "app_disabled / app_ip_denied / license_required / turn_not_authorized(终端用户已被停权)",
+            "description": "app_disabled / app_ip_denied / license_required / turn_not_authorized(终端用户已停权或轮次已被撤权墓碑锁死) / turn_duration_exceeded(整轮最长时间硬上限已到)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict(同 Idempotency-Key 异载荷) / turn_grant_limit_exceeded(单轮活跃凭据并发数已达 maxActiveGrantsPerTurn 上限)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4511,9 +4521,226 @@
         }
       }
     },
+    "/v1/app-tokens/by-idempotency/{key}": {
+      "get": {
+        "summary": "按 Idempotency-Key 核对超时签发或续票结果状态摘要（不回显明文 JWT）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "原签发或续票请求使用的 Idempotency-Key"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "签发状态摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-tokens/{grantId}/renew": {
+      "post": {
+        "summary": "宿主服务端受控同轮续票：共享 turnId 与已用配额、严格禁扩权、受 allowTurnRenewal 与 maxTurnDurationSeconds 约束",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "原同轮凭据 grantId"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTokenRenewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "续票后的同轮新凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed / constraint_exceeds_app_policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "turn_renewal_denied(应用关闭续票、原票/轮次已撤权或尝试扩权) / turn_duration_exceeded(整轮最长时间硬上限已到) / turn_not_authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/app-tokens/revoke": {
       "post": {
-        "summary": "按单票、单轮或终端用户实时吊销应用短期令牌，并可同步禁止该终端用户继续发起新会话轮",
+        "summary": "按单票、单轮或终端用户持久化撤权（含墓碑占位防迟到签发复活、毫秒级在途流中止与分阶段状态摘要，impliesRefund=false）",
         "tags": [
           "apps"
         ],
@@ -4568,7 +4795,7 @@
         },
         "responses": {
           "200": {
-            "description": "实时吊销结果",
+            "description": "实时吊销结果与分阶段状态摘要",
             "content": {
               "application/json": {
                 "schema": {
@@ -4599,6 +4826,1185 @@
           },
           "403": {
             "description": "app_disabled / app_ip_denied / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-tokens/revocations/{revocationId}": {
+      "get": {
+        "summary": "查询指定撤权请求的分阶段生效状态、残余在途请求数及 P50/P95/P99 时延指标",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "撤权记录 ID"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分阶段撤权状态摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "app_key_invalid / signature_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "summary": "平台治理能力版本、协议特性、撤权时延分位数与端点权限矩阵发现",
+        "tags": [
+          "control"
+        ],
+        "responses": {
+          "200": {
+            "description": "平台能力与 SLA 指标摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/read-credentials": {
+      "post": {
+        "summary": "创建绑定单应用的最小权限只读凭据（app:policy:read / app:usage:read / app:tasks:read / app:revocations:read）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppReadCredentialCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已创建的只读凭据与一次性明文 secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppReadCredentialCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "列举单应用名下的只读凭据摘要",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "只读凭据列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/read-credentials/{credId}": {
+      "delete": {
+        "summary": "吊销单应用只读凭据",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已吊销",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/effective-policy": {
+      "get": {
+        "summary": "单源有效应用授权策略、能力与模型合成只读摘要（无法核定策略时 Fail-Closed 返回 503）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "有效应用策略与 3 层模型视图（discoverable / selectable / executable）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "policy_state_unknown(策略或目录状态无法核定，Fail-Closed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/turns/{turnId}/billing": {
+      "get": {
+        "summary": "整轮多模型权威计量汇总、终态闭合依据（closureEvidence）与修订版本号",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endUserId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "整轮权威账单与终态闭合依据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTurnBillingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/turns/{turnId}/close": {
+      "post": {
+        "summary": "宿主显式封口轮次，不再接受新授权消费并评估是否进入 finalized 结算终态",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          },
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTurnCloseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "封口状态与当前结算态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTurnCloseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/usage/records": {
+      "get": {
+        "summary": "按不可变游标分页拉取单应用权威计量明细与修订事件流（严禁返回正文与密钥）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "计量明细游标页",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppUsageRecordsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/usage/revisions": {
+      "post": {
+        "summary": "不可变追加迟到补账/退款修订记录（携 revisesEventId，递增 ledgerVersion，绝不覆写原计量行）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppUsageRevisionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "幂等重放既有修订记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "新追加的修订记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/tasks/{taskId}": {
+      "get": {
+        "summary": "只读查核应用名下获准非聊天/媒体任务状态与计费状态（需 app:tasks:read，不含敏感正文）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "任务状态与脱敏计费摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/revocations/{revocationId}": {
+      "get": {
+        "summary": "以只读凭据（app:revocations:read）查核单应用撤权分阶段生效状态",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分阶段撤权状态摘要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_scope_mismatch / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/billing-webhooks": {
+      "post": {
+        "summary": "注册可选 HMAC-SHA256 签名账务事件 Webhook（turn.billing.finalized / usage.record.revised）",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppBillingWebhookCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已注册的 Webhook 与一次性 signingSecret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "列举单应用账务 Webhook 订阅",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Webhook 列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/{id}/billing-webhooks/{webhookId}": {
+      "delete": {
+        "summary": "停用单应用账务 Webhook 订阅",
+        "tags": [
+          "apps"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-org",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "org 作用域声明(org 公开 id);服务端校验成员资格与角色,非成员恒 404、角色不够 403"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden / app_scope_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/t1/operations/{id}/cancel": {
+      "post": {
+        "summary": "显式取消获准非聊天或媒体异步任务（不静默伪造退款，如实声明 cancelPolicy 与 upstreamUncancellable）",
+        "tags": [
+          "twp"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消意图登记结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_disabled / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/t1/realtime/sessions/{id}/close": {
+      "post": {
+        "summary": "显式关闭实时会话（幂等收尾，impliesRefund=false）",
+        "tags": [
+          "twp"
+        ],
+        "security": [
+          {
+            "appKeyId": [],
+            "appKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-tansr-ts",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "description": "签名时间戳(unix 秒,十进制串;T-A34):与服务器时钟偏差 >300s → 401 signature_invalid"
+          },
+          {
+            "name": "x-tansr-nonce",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "签名随机数(≥16 字符;T-A34):同 keyId 600s 窗内重现 → 401 nonce_replayed"
+          },
+          {
+            "name": "x-tansr-sign",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "请求签名(hex 小写;T-A34):HMAC-SHA256(K=sha256(SK 明文) 原始摘要, TWP1-HMAC-SHA256\\n{METHOD}\\n{path+query}\\n{ts}\\n{nonce}\\n{sha256hex(rawBody)});三头须同现,在场恒校验;app signRequired 或 TANSR_API_TWP_REQUIRE_SIGNATURE=1 时未签名恒 401 signature_invalid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话关闭结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "app_disabled / forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7505,7 +8911,7 @@
             }
           },
           "400": {
-            "description": "content_blocked(T-A15 安全审查:入向 deny 恒在余额预扣之前拦截零计费;非流出向 deny 内容不下发、消耗如实;detail.reason 携理由;流式出向采样命中的窗口缓冲至完整审核放行后才下发,deny 立即断流)/ image_not_supported(模型能力位未声明图片输入而 thread 含图片;审查与预扣之前拦截零计费)/ egress_blocked(T-A24 出网零信任:org BYOK 上游目标命中私网/元数据/回环或非 HTTPS)/ context_window_exceeded(T-A42 贴窗防御:params.promptTokensEstimate 在场且模型有 contextWindow 时,估算入 + 消毒后 maxTokens > contextWindow 恒拒——幂等占位/预留/预扣之前拦截零计费,detail.promptTokensEstimate/maxTokens/contextWindow;字段缺席 = 仅既有输出钳制零变化)",
+            "description": "content_blocked(T-A15 安全审查:入向 deny 恒在余额预扣之前拦截零计费;非流出向 deny 内容不下发、消耗如实;detail.reason 携理由;流式出向采样命中的窗口缓冲至完整审核放行后才下发,deny 立即断流)/ image_not_supported(模型能力位未声明图片输入而 thread 含图片;审查与预扣之前拦截零计费)/ egress_blocked(T-A24 出网零信任:org BYOK 上游目标命中私网/元数据/回环或非 HTTPS)/ context_window_exceeded(T-A42 贴窗防御:params.promptTokensEstimate 在场且模型有 contextWindow 时,估算入 + 消毒后 maxTokens > contextWindow 恒拒——幂等占位/预留/预扣之前拦截零计费,detail.promptTokensEstimate/maxTokens/contextWindow;字段缺席 = 仅既有输出钳制零变化)/ attribution_conflict(客户端自报 meta.turnId 与受信任令牌绑定 turnId 冲突)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7535,7 +8941,7 @@
             }
           },
           "403": {
-            "description": "model_not_authorized / app_disabled / app_ip_denied / turn_not_authorized(当前轮未获许可或授权已取消,detail 携 replayRequired)",
+            "description": "model_not_authorized / app_disabled / app_ip_denied / turn_not_authorized(当前轮未获许可或授权已取消,detail 携 replayRequired) / grant_constraint_denied(本次请求模型、角色或能力不在单凭据约束交集内) / turn_duration_exceeded(整轮最长时长硬上限已超)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7545,7 +8951,7 @@
             }
           },
           "409": {
-            "description": "idempotency_conflict(T-A23:同 requestId 异载荷;或已完成结果不可重放(流式/超限/中断,detail.replayable=false);或 requestId 已达计费层(reservation 在册)不再重飞——计费层兜底,幂等缓存丢失也恒不双打上游)",
+            "description": "idempotency_conflict(T-A23:同 requestId 异载荷;或已完成结果不可重放(流式/超限,detail.replayable=false);或 requestId 已达计费层(reservation 在册)不再重飞——计费层兜底,幂等缓存丢失也恒不双打上游)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7585,7 +8991,7 @@
             }
           },
           "503": {
-            "description": "pricing_guard_tripped(计费模型价格缺失/非法/越界,fail-closed)/ stream_backpressure(T-A35:SSE 下游写背压超限;流中形态经 t.err 同码下发)",
+            "description": "pricing_guard_tripped(计费模型价格缺失/非法/越界,fail-closed)/ stream_backpressure(T-A35:SSE 下游写背压超限;流中形态经 t.err 同码下发)/ policy_state_unknown(有效应用策略无法核定，Fail-Closed 拒绝消费)",
             "content": {
               "application/json": {
                 "schema": {
@@ -40281,12 +41687,15 @@
                   "app_disabled",
                   "app_ip_denied",
                   "app_key_invalid",
+                  "app_scope_mismatch",
                   "approval_self_forbidden",
                   "asr_not_configured",
                   "asr_quota_exceeded",
+                  "attribution_conflict",
                   "auth_channel_undelivered",
                   "bad_request",
                   "conflict",
+                  "constraint_exceeds_app_policy",
                   "content_blocked",
                   "context_window_exceeded",
                   "currency_not_supported",
@@ -40299,6 +41708,7 @@
                   "envelope_key_undelivered",
                   "fence_denied",
                   "forbidden",
+                  "grant_constraint_denied",
                   "idempotency_conflict",
                   "idp_untrusted",
                   "image_not_supported",
@@ -40334,6 +41744,7 @@
                   "plan_required",
                   "plan_tier_insufficient",
                   "policy_locked",
+                  "policy_state_unknown",
                   "pool_signing_undelivered",
                   "preflight_required",
                   "pricing_guard_tripped",
@@ -40349,7 +41760,10 @@
                   "token_expired",
                   "tts_not_configured",
                   "tts_quota_exceeded",
+                  "turn_duration_exceeded",
+                  "turn_grant_limit_exceeded",
                   "turn_not_authorized",
+                  "turn_renewal_denied",
                   "unauthorized",
                   "upstream_connect_timeout",
                   "upstream_disconnected",
@@ -52942,6 +54356,33 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "allowTurnRenewal": {
+                    "type": "boolean"
+                  },
+                  "maxTurnDurationSeconds": {
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 14400,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxActiveGrantsPerTurn": {
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 32,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               },
@@ -55147,6 +56588,33 @@
                       {
                         "minimum": 60,
                         "maximum": 86400,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "allowTurnRenewal": {
+                    "type": "boolean"
+                  },
+                  "maxTurnDurationSeconds": {
+                    "anyOf": [
+                      {
+                        "minimum": 60,
+                        "maximum": 14400,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxActiveGrantsPerTurn": {
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 32,
                         "type": "integer"
                       },
                       {
@@ -57565,6 +59033,33 @@
                           {
                             "minimum": 60,
                             "maximum": 86400,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "allowTurnRenewal": {
+                        "type": "boolean"
+                      },
+                      "maxTurnDurationSeconds": {
+                        "anyOf": [
+                          {
+                            "minimum": 60,
+                            "maximum": 14400,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "maxActiveGrantsPerTurn": {
+                        "anyOf": [
+                          {
+                            "minimum": 1,
+                            "maximum": 32,
                             "type": "integer"
                           },
                           {
@@ -61378,6 +62873,24 @@
                 "maxLength": 16,
                 "description": "计费归属用途(G-A10 加法可选;批ι 起词形受理:语义注册表见 TWP_PURPOSES,词表外词形值原样落列如实呈现,非词形 400)",
                 "type": "string"
+              },
+              "turnId": {
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "TPR-01 可选客户端自报轮次 ID(若与令牌绑定 turnId 冲突则 400 attribution_conflict)",
+                "type": "string"
+              },
+              "parentRequestId": {
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "TPR-01 父请求 ID(重试/子代理/辅助调用关联锚)",
+                "type": "string"
+              },
+              "attemptNo": {
+                "minimum": 1,
+                "maximum": 100,
+                "description": "TPR-01 尝试序号(1 起,用于区分重试/回退)",
+                "type": "integer"
               }
             }
           },
@@ -61551,6 +63064,104 @@
               "saved": {
                 "description": "本次请求缓存净省费(DECIMAL 串,= readSaved − writePremium;销售四列快照直算)",
                 "type": "string"
+              },
+              "usageEventId": {
+                "description": "平台权威计量记录不可变 ID(usage_events.id)",
+                "type": "string"
+              },
+              "requestId": {
+                "description": "本次请求的稳定关联 ID",
+                "type": "string"
+              },
+              "parentRequestId": {
+                "description": "逻辑父请求 ID(重试/回退归组锚)",
+                "type": "string"
+              },
+              "attemptNo": {
+                "minimum": 1,
+                "description": "上游调用尝试序号(1 起)",
+                "type": "integer"
+              },
+              "turnId": {
+                "description": "平台验真归属的轮次 ID",
+                "type": "string"
+              },
+              "grantId": {
+                "description": "平台验真归属的授权 ID(jti)",
+                "type": "string"
+              },
+              "requestedModel": {
+                "description": "客户端请求申报的模型/别名",
+                "type": "string"
+              },
+              "actualModel": {
+                "description": "网关实际路由并计费的上游模型",
+                "type": "string"
+              },
+              "thinkingTokens": {
+                "minimum": 0,
+                "description": "思考/推理 token 子维度(含在 outTokens 内,不重复扣减)",
+                "type": "integer"
+              },
+              "measurementStatus": {
+                "anyOf": [
+                  {
+                    "const": "actual",
+                    "type": "string"
+                  },
+                  {
+                    "const": "estimated",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unknown",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unbillable",
+                    "type": "string"
+                  },
+                  {
+                    "const": "refunded",
+                    "type": "string"
+                  }
+                ]
+              },
+              "measurementSource": {
+                "anyOf": [
+                  {
+                    "const": "provider_reported",
+                    "type": "string"
+                  },
+                  {
+                    "const": "platform_estimated",
+                    "type": "string"
+                  }
+                ]
+              },
+              "billingState": {
+                "anyOf": [
+                  {
+                    "const": "settled",
+                    "type": "string"
+                  },
+                  {
+                    "const": "estimated",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unbillable",
+                    "type": "string"
+                  },
+                  {
+                    "const": "refunded",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unknown",
+                    "type": "string"
+                  }
+                ]
               }
             }
           },
@@ -61669,6 +63280,104 @@
           "saved": {
             "description": "本次请求缓存净省费(DECIMAL 串,= readSaved − writePremium;销售四列快照直算)",
             "type": "string"
+          },
+          "usageEventId": {
+            "description": "平台权威计量记录不可变 ID(usage_events.id)",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "本次请求的稳定关联 ID",
+            "type": "string"
+          },
+          "parentRequestId": {
+            "description": "逻辑父请求 ID(重试/回退归组锚)",
+            "type": "string"
+          },
+          "attemptNo": {
+            "minimum": 1,
+            "description": "上游调用尝试序号(1 起)",
+            "type": "integer"
+          },
+          "turnId": {
+            "description": "平台验真归属的轮次 ID",
+            "type": "string"
+          },
+          "grantId": {
+            "description": "平台验真归属的授权 ID(jti)",
+            "type": "string"
+          },
+          "requestedModel": {
+            "description": "客户端请求申报的模型/别名",
+            "type": "string"
+          },
+          "actualModel": {
+            "description": "网关实际路由并计费的上游模型",
+            "type": "string"
+          },
+          "thinkingTokens": {
+            "minimum": 0,
+            "description": "思考/推理 token 子维度(含在 outTokens 内,不重复扣减)",
+            "type": "integer"
+          },
+          "measurementStatus": {
+            "anyOf": [
+              {
+                "const": "actual",
+                "type": "string"
+              },
+              {
+                "const": "estimated",
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "type": "string"
+              },
+              {
+                "const": "unbillable",
+                "type": "string"
+              },
+              {
+                "const": "refunded",
+                "type": "string"
+              }
+            ]
+          },
+          "measurementSource": {
+            "anyOf": [
+              {
+                "const": "provider_reported",
+                "type": "string"
+              },
+              {
+                "const": "platform_estimated",
+                "type": "string"
+              }
+            ]
+          },
+          "billingState": {
+            "anyOf": [
+              {
+                "const": "settled",
+                "type": "string"
+              },
+              {
+                "const": "estimated",
+                "type": "string"
+              },
+              {
+                "const": "unbillable",
+                "type": "string"
+              },
+              {
+                "const": "refunded",
+                "type": "string"
+              },
+              {
+                "const": "unknown",
+                "type": "string"
+              }
+            ]
           }
         }
       },
@@ -63432,6 +65141,187 @@
                 }
               }
             ]
+          },
+          "constraints": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "allowedModels": {
+                "maxItems": 128,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                }
+              },
+              "allowedRoles": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              },
+              "allowedCapabilities": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AppTokenRenewRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "ttlSeconds": {
+            "minimum": 60,
+            "maximum": 86400,
+            "type": "integer"
+          },
+          "usageControl": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "unlimited",
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "mode",
+                  "input",
+                  "output"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "limited",
+                    "type": "string"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "output": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "unlimited",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mode",
+                          "limit"
+                        ],
+                        "properties": {
+                          "mode": {
+                            "const": "limited",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "constraints": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "allowedModels": {
+                "maxItems": 128,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                }
+              },
+              "allowedRoles": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              },
+              "allowedCapabilities": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
@@ -63479,6 +65369,25 @@
           },
           "turnId": {
             "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "sessionId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "parentGrantId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "configVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "renewable": {
+            "type": "boolean"
+          },
+          "turnDeadlineAt": {
+            "minLength": 1,
             "type": "string"
           },
           "usageControl": {
@@ -63584,6 +65493,42 @@
                 }
               }
             ]
+          },
+          "constraints": {
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "allowedModels": {
+                "maxItems": 128,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                }
+              },
+              "allowedRoles": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              },
+              "allowedCapabilities": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "idempotentReplay": {
+            "type": "boolean"
           }
         }
       },
@@ -63678,6 +65623,10 @@
             "const": true,
             "type": "boolean"
           },
+          "revocationId": {
+            "minLength": 1,
+            "type": "string"
+          },
           "scope": {
             "anyOf": [
               {
@@ -63711,6 +65660,1702 @@
           },
           "authorized": {
             "type": "boolean"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "const": "persisted",
+                "type": "string"
+              },
+              {
+                "const": "new_requests_blocked",
+                "type": "string"
+              },
+              {
+                "const": "in_flight_stopped",
+                "type": "string"
+              },
+              {
+                "const": "billing_settled",
+                "type": "string"
+              }
+            ]
+          },
+          "acceptedAt": {
+            "type": "string"
+          },
+          "persistedAt": {
+            "type": "string"
+          },
+          "newRequestsBlockedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inFlightStoppedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billingSettledAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inFlightCountAtRevoke": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remainingInFlightCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "upstreamUncancellableCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "impliesRefund": {
+            "const": false,
+            "type": "boolean"
+          },
+          "idempotentReplay": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AppReadCredentialCreateRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "scopes": {
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "const": "app:policy:read",
+                  "type": "string"
+                },
+                {
+                  "const": "app:usage:read",
+                  "type": "string"
+                },
+                {
+                  "const": "app:tasks:read",
+                  "type": "string"
+                },
+                {
+                  "const": "app:revocations:read",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AppReadCredentialCreateResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "credential",
+          "secret"
+        ],
+        "properties": {
+          "credential": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "appId",
+              "name",
+              "prefix",
+              "scopes",
+              "status",
+              "expiresAt",
+              "lastUsedAt",
+              "createdAt"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "appId": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "const": "app:policy:read",
+                      "type": "string"
+                    },
+                    {
+                      "const": "app:usage:read",
+                      "type": "string"
+                    },
+                    {
+                      "const": "app:tasks:read",
+                      "type": "string"
+                    },
+                    {
+                      "const": "app:revocations:read",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "const": "active",
+                    "type": "string"
+                  },
+                  {
+                    "const": "revoked",
+                    "type": "string"
+                  }
+                ]
+              },
+              "expiresAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastUsedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            }
+          },
+          "secret": {
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      },
+      "AppTurnBillingResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant",
+          "appId",
+          "endUserId",
+          "sessionId",
+          "turnId",
+          "replayOfTurnId",
+          "turnState",
+          "settlementState",
+          "closureEvidence",
+          "usageSummary",
+          "amountSummary",
+          "records"
+        ],
+        "properties": {
+          "tenant": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "ownerType",
+              "ownerId"
+            ],
+            "properties": {
+              "ownerType": {
+                "anyOf": [
+                  {
+                    "const": "user",
+                    "type": "string"
+                  },
+                  {
+                    "const": "org",
+                    "type": "string"
+                  }
+                ]
+              },
+              "ownerId": {
+                "type": "string"
+              }
+            }
+          },
+          "appId": {
+            "type": "string"
+          },
+          "endUserId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turnId": {
+            "type": "string"
+          },
+          "replayOfTurnId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turnState": {
+            "anyOf": [
+              {
+                "const": "open",
+                "type": "string"
+              },
+              {
+                "const": "closing",
+                "type": "string"
+              },
+              {
+                "const": "closed",
+                "type": "string"
+              },
+              {
+                "const": "revoked",
+                "type": "string"
+              }
+            ]
+          },
+          "settlementState": {
+            "anyOf": [
+              {
+                "const": "in_progress",
+                "type": "string"
+              },
+              {
+                "const": "unclosed",
+                "type": "string"
+              },
+              {
+                "const": "outcome_unknown",
+                "type": "string"
+              },
+              {
+                "const": "finalized",
+                "type": "string"
+              }
+            ]
+          },
+          "closureEvidence": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "coverageScope",
+              "inFlightRequests",
+              "pendingAsyncTasks",
+              "unknownOutcomeRecords",
+              "settledRecords",
+              "estimatedRecords",
+              "unbillableRecords",
+              "refundedRecords",
+              "adjustmentRecords",
+              "activeGrants",
+              "maxTurnDeadlineAt",
+              "closedAt",
+              "revokedAt",
+              "finalizedAt",
+              "ledgerVersion",
+              "finalityRule"
+            ],
+            "properties": {
+              "coverageScope": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "inFlightRequests": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pendingAsyncTasks": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknownOutcomeRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "settledRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "estimatedRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unbillableRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "refundedRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "adjustmentRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "activeGrants": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "maxTurnDeadlineAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "closedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "revokedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "finalizedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ledgerVersion": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "finalityRule": {
+                "type": "string"
+              }
+            }
+          },
+          "usageSummary": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "totalRecords",
+              "tokens",
+              "tokenSemantics",
+              "byPurpose",
+              "byActualModel"
+            ],
+            "properties": {
+              "totalRecords": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tokens": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "inTokens",
+                  "outTokens",
+                  "cacheRTokens",
+                  "cacheWTokens",
+                  "thinkingTokens",
+                  "dims"
+                ],
+                "properties": {
+                  "inTokens": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "outTokens": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cacheRTokens": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cacheWTokens": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "thinkingTokens": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "dims": {
+                    "type": "object",
+                    "patternProperties": {
+                      "^(.*)$": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              },
+              "tokenSemantics": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "unit",
+                  "inputMutuallyExclusive",
+                  "totalInputFormula",
+                  "thinkingIncludedInOutTokens"
+                ],
+                "properties": {
+                  "unit": {
+                    "const": "token",
+                    "type": "string"
+                  },
+                  "inputMutuallyExclusive": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "totalInputFormula": {
+                    "type": "string"
+                  },
+                  "thinkingIncludedInOutTokens": {
+                    "const": true,
+                    "type": "boolean"
+                  }
+                }
+              },
+              "byPurpose": {
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "purpose",
+                    "records",
+                    "inTokens",
+                    "outTokens",
+                    "cacheRTokens",
+                    "cacheWTokens",
+                    "thinkingTokens"
+                  ],
+                  "properties": {
+                    "purpose": {
+                      "type": "string"
+                    },
+                    "records": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "inTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "cacheRTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "cacheWTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "thinkingTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "byActualModel": {
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "actualModelId",
+                    "records",
+                    "inTokens",
+                    "outTokens",
+                    "cacheRTokens",
+                    "cacheWTokens",
+                    "thinkingTokens"
+                  ],
+                  "properties": {
+                    "actualModelId": {
+                      "type": "string"
+                    },
+                    "records": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "inTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "cacheRTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "cacheWTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "thinkingTokens": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "amountSummary": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "byCurrency",
+              "hasEstimatedRecords",
+              "hasUnknownRecords",
+              "hasUnbillableRecords"
+            ],
+            "properties": {
+              "byCurrency": {
+                "type": "array",
+                "items": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "currency",
+                    "settledCost",
+                    "estimatedCost",
+                    "adjustmentCost",
+                    "refundedCost",
+                    "netCost"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "settledCost": {
+                      "type": "string"
+                    },
+                    "estimatedCost": {
+                      "type": "string"
+                    },
+                    "adjustmentCost": {
+                      "type": "string"
+                    },
+                    "refundedCost": {
+                      "type": "string"
+                    },
+                    "netCost": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "hasEstimatedRecords": {
+                "type": "boolean"
+              },
+              "hasUnknownRecords": {
+                "type": "boolean"
+              },
+              "hasUnbillableRecords": {
+                "type": "boolean"
+              }
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "eventId",
+                "recordType",
+                "revisesEventId",
+                "revisionReason",
+                "tenant",
+                "appId",
+                "endUserId",
+                "sessionId",
+                "turnId",
+                "grantId",
+                "requestId",
+                "parentRequestId",
+                "attemptNo",
+                "taskId",
+                "requestedModelId",
+                "actualModelId",
+                "purpose",
+                "status",
+                "billingState",
+                "measurementStatus",
+                "estimated",
+                "estimatedReason",
+                "billable",
+                "tokens",
+                "amount",
+                "occurredAt",
+                "settledAt"
+              ],
+              "properties": {
+                "eventId": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recordType": {
+                  "anyOf": [
+                    {
+                      "const": "charge",
+                      "type": "string"
+                    },
+                    {
+                      "const": "adjustment",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refund",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "revisesEventId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "revisionReason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tenant": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "ownerType",
+                    "ownerId"
+                  ],
+                  "properties": {
+                    "ownerType": {
+                      "anyOf": [
+                        {
+                          "const": "user",
+                          "type": "string"
+                        },
+                        {
+                          "const": "org",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "ownerId": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "appId": {
+                  "type": "string"
+                },
+                "endUserId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "turnId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grantId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestId": {
+                  "type": "string"
+                },
+                "parentRequestId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attemptNo": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "taskId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestedModelId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "actualModelId": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "billingState": {
+                  "anyOf": [
+                    {
+                      "const": "settled",
+                      "type": "string"
+                    },
+                    {
+                      "const": "estimated",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unbillable",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refunded",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unknown",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "measurementStatus": {
+                  "anyOf": [
+                    {
+                      "const": "actual",
+                      "type": "string"
+                    },
+                    {
+                      "const": "estimated",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unknown",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unbillable",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refunded",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "estimated": {
+                  "type": "boolean"
+                },
+                "estimatedReason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billable": {
+                  "type": "boolean"
+                },
+                "tokens": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "inTokens",
+                    "outTokens",
+                    "cacheRTokens",
+                    "cacheWTokens",
+                    "thinkingTokens",
+                    "dims"
+                  ],
+                  "properties": {
+                    "inTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "outTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cacheRTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cacheWTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "thinkingTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dims": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "patternProperties": {
+                            "^(.*)$": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "amount": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "cost",
+                    "listCost",
+                    "currency"
+                  ],
+                  "properties": {
+                    "cost": {
+                      "type": "string"
+                    },
+                    "listCost": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "settledAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AppTurnCloseRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "endUserId"
+        ],
+        "properties": {
+          "endUserId": {
+            "pattern": "^[\\x21-\\x7E]{1,128}$",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "maxLength": 64,
+            "type": "string"
+          }
+        }
+      },
+      "AppTurnCloseResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "appId",
+          "endUserId",
+          "turnId",
+          "turnState",
+          "settlementState",
+          "closedAt",
+          "ledgerVersion"
+        ],
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "endUserId": {
+            "type": "string"
+          },
+          "turnId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "turnState": {
+            "anyOf": [
+              {
+                "const": "closed",
+                "type": "string"
+              },
+              {
+                "const": "revoked",
+                "type": "string"
+              }
+            ]
+          },
+          "settlementState": {
+            "anyOf": [
+              {
+                "const": "in_progress",
+                "type": "string"
+              },
+              {
+                "const": "unclosed",
+                "type": "string"
+              },
+              {
+                "const": "outcome_unknown",
+                "type": "string"
+              },
+              {
+                "const": "finalized",
+                "type": "string"
+              }
+            ]
+          },
+          "closedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ledgerVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      },
+      "AppUsageRecordsResponse": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "appId",
+          "data",
+          "nextCursor",
+          "hasMore",
+          "tokenSemantics"
+        ],
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "eventId",
+                "recordType",
+                "revisesEventId",
+                "revisionReason",
+                "tenant",
+                "appId",
+                "endUserId",
+                "sessionId",
+                "turnId",
+                "grantId",
+                "requestId",
+                "parentRequestId",
+                "attemptNo",
+                "taskId",
+                "requestedModelId",
+                "actualModelId",
+                "purpose",
+                "status",
+                "billingState",
+                "measurementStatus",
+                "estimated",
+                "estimatedReason",
+                "billable",
+                "tokens",
+                "amount",
+                "occurredAt",
+                "settledAt"
+              ],
+              "properties": {
+                "eventId": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recordType": {
+                  "anyOf": [
+                    {
+                      "const": "charge",
+                      "type": "string"
+                    },
+                    {
+                      "const": "adjustment",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refund",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "revisesEventId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "revisionReason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tenant": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "ownerType",
+                    "ownerId"
+                  ],
+                  "properties": {
+                    "ownerType": {
+                      "anyOf": [
+                        {
+                          "const": "user",
+                          "type": "string"
+                        },
+                        {
+                          "const": "org",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "ownerId": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "appId": {
+                  "type": "string"
+                },
+                "endUserId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "sessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "turnId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "grantId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestId": {
+                  "type": "string"
+                },
+                "parentRequestId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attemptNo": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "taskId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requestedModelId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "actualModelId": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "billingState": {
+                  "anyOf": [
+                    {
+                      "const": "settled",
+                      "type": "string"
+                    },
+                    {
+                      "const": "estimated",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unbillable",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refunded",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unknown",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "measurementStatus": {
+                  "anyOf": [
+                    {
+                      "const": "actual",
+                      "type": "string"
+                    },
+                    {
+                      "const": "estimated",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unknown",
+                      "type": "string"
+                    },
+                    {
+                      "const": "unbillable",
+                      "type": "string"
+                    },
+                    {
+                      "const": "refunded",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "estimated": {
+                  "type": "boolean"
+                },
+                "estimatedReason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billable": {
+                  "type": "boolean"
+                },
+                "tokens": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "inTokens",
+                    "outTokens",
+                    "cacheRTokens",
+                    "cacheWTokens",
+                    "thinkingTokens",
+                    "dims"
+                  ],
+                  "properties": {
+                    "inTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "outTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cacheRTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cacheWTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "thinkingTokens": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dims": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "patternProperties": {
+                            "^(.*)$": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "amount": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "cost",
+                    "listCost",
+                    "currency"
+                  ],
+                  "properties": {
+                    "cost": {
+                      "type": "string"
+                    },
+                    "listCost": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "settledAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "tokenSemantics": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "unit",
+              "inputMutuallyExclusive",
+              "totalInputFormula",
+              "thinkingIncludedInOutTokens",
+              "dimsMutuallyExclusiveWithPrimaryQuadrants"
+            ],
+            "properties": {
+              "unit": {
+                "const": "token",
+                "type": "string"
+              },
+              "inputMutuallyExclusive": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "totalInputFormula": {
+                "type": "string"
+              },
+              "thinkingIncludedInOutTokens": {
+                "const": true,
+                "type": "boolean"
+              },
+              "dimsMutuallyExclusiveWithPrimaryQuadrants": {
+                "const": true,
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "AppUsageRevisionCreateRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revisesEventId",
+          "recordType",
+          "idempotencyKey",
+          "reason",
+          "deltaCost"
+        ],
+        "properties": {
+          "revisesEventId": {
+            "minLength": 1,
+            "maxLength": 64,
+            "type": "string"
+          },
+          "recordType": {
+            "anyOf": [
+              {
+                "const": "adjustment",
+                "type": "string"
+              },
+              {
+                "const": "refund",
+                "type": "string"
+              }
+            ]
+          },
+          "idempotencyKey": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "maxLength": 128,
+            "type": "string"
+          },
+          "deltaCost": {
+            "pattern": "^-?\\d+(\\.\\d{1,6})?$",
+            "type": "string"
+          },
+          "deltaInTokens": {
+            "type": "integer"
+          },
+          "deltaOutTokens": {
+            "type": "integer"
+          },
+          "deltaCacheRTokens": {
+            "type": "integer"
+          },
+          "deltaCacheWTokens": {
+            "type": "integer"
+          },
+          "deltaThinkingTokens": {
+            "type": "integer"
+          }
+        }
+      },
+      "AppBillingWebhookCreateRequest": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "events"
+        ],
+        "properties": {
+          "url": {
+            "minLength": 8,
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "events": {
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "const": "turn.billing.finalized",
+                  "type": "string"
+                },
+                {
+                  "const": "usage.record.revised",
+                  "type": "string"
+                }
+              ]
+            }
           }
         }
       },
@@ -70166,6 +73811,10 @@
       "status": 401
     },
     {
+      "code": "app_scope_mismatch",
+      "status": 403
+    },
+    {
       "code": "approval_self_forbidden",
       "status": 409
     },
@@ -70178,6 +73827,10 @@
       "status": 429
     },
     {
+      "code": "attribution_conflict",
+      "status": 400
+    },
+    {
       "code": "auth_channel_undelivered",
       "status": 503
     },
@@ -70188,6 +73841,10 @@
     {
       "code": "conflict",
       "status": 409
+    },
+    {
+      "code": "constraint_exceeds_app_policy",
+      "status": 400
     },
     {
       "code": "content_blocked",
@@ -70238,6 +73895,10 @@
     },
     {
       "code": "forbidden",
+      "status": 403
+    },
+    {
+      "code": "grant_constraint_denied",
       "status": 403
     },
     {
@@ -70382,6 +74043,10 @@
       "status": 409
     },
     {
+      "code": "policy_state_unknown",
+      "status": 503
+    },
+    {
       "code": "pool_signing_undelivered",
       "status": 503
     },
@@ -70448,7 +74113,19 @@
       "status": 429
     },
     {
+      "code": "turn_duration_exceeded",
+      "status": 403
+    },
+    {
+      "code": "turn_grant_limit_exceeded",
+      "status": 409
+    },
+    {
       "code": "turn_not_authorized",
+      "status": 403
+    },
+    {
+      "code": "turn_renewal_denied",
       "status": 403
     },
     {
