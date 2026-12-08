@@ -1,5 +1,29 @@
 {
   "cli": {
+    "0.19.0": {
+      "date": "2026-12-08",
+      "added": [
+        "QuickJS-NG WASM 隔离 Codemode 沙箱与三项新增上下文运行门控：`settings.json` 的 `runtimeGates` 段扩展 `codemode`（`off` / `on`）、`cacheLayout`（`off` / `stable-prefix`）与 `toolSearch`（`off` / `auto`，懒加载 MCP 工具数达到 `16` 时自动启用）三键（全 5 门缺省仍为 `off`，仅 `user` 与 `managed` 层生效），分别配单向退路环境变量 `TANSR_CODEMODE=off`、`TANSR_CONTEXT_CACHE_LAYOUT=off` 与 `TANSR_TOOL_SEARCH=off`；Codemode 改由 MIT 许可的 QuickJS-NG WASM 能力型沙箱执行（零文件系统/网络/环境变量/系统调用能力，默认 32 MiB 内存与 512 KiB 栈上限，纯内存状态零磁盘落盘，`tools.call` / `tools.batch` 仍走完整权限门，单文件可执行版离线可用且零 `.wasm` 落盘）；`tansr doctor` 同步新增三行四语门控生效诊断，TUI / headless 接入脱敏结局观测行，ACP 透传 `cacheLayout` 与直连 Anthropic 系统断点合并。对你意味着：缺省配置下行为与 0.18.0 一致（零回退风险），可按需在用户层或托管层启用强隔离 Codemode、稳态前缀缓存布局与自动 `ToolSearch` 并通过 `tansr doctor` 核查生效状态。迁移：无。",
+        "MCP 无状态 HTTP 能力与懒展开恢复连续性：MCP Streamable HTTP 补齐无状态 HTTP 服务器兼容（默认 `auto`，支持 `TANSR_MCP_HTTP_STATELESS=off` 单向退路，严格先初始化、无会话即断与受控出站）；已展开的懒加载 MCP 工具集支持带定义哈希校验的有序快照导出与重放，会话恢复可稳定衔接已展开工具定义。对你意味着：在保持既有有状态 MCP 服务器出线零回归的前提下，兼容无状态 HTTP MCP 服务器与多宿主会话恢复场景。迁移：无。"
+      ],
+      "changed": [
+        "内嵌 `@tansr/sdk` 升级至 `0.28.0`、`@tansr/serve` 升级至 `0.21.0`（见对应发布说明）：内置 `tansr serve` 同步具备 MCP 懒展开运行期恢复校验，以及面向共享事务存储、缺省关闭且可显式启用的审批长等待回合停泊能力（不改动既有线协议，允许长等待工具审批期间释放内存运行期并跨实例续跑）。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/cli` 0.19.0）已于 2026-12-08 与 `@tansr/sdk` 0.28.0、`@tansr/serve` 0.21.0 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。单文件可执行版（Linux x64 / arm64）已同步上架官方分发点（`https://bash.tansr.com`，ed25519 签名），内置 `tansr update` 可直接升级至 0.19.0；Windows 与 macOS 仍以 npm 为官方安装渠道。"
+    },
+    "0.18.0": {
+      "date": "2026-12-04",
+      "added": [
+        "上下文运行门控配置段与 `tansr doctor` 诊断：`settings.json` 新增 `runtimeGates` 段（仅 `user` 与 `managed` 层生效，项目层与远端组织设置自动忽略并输出四语诊断），首批包含 `backgroundCompaction` 与 `verifyAfterEdit` 两键（缺省均为 `off`），配单向退路环境变量 `TANSR_CONTEXT_BACKGROUND_COMPACTION=off` 与 `TANSR_VERIFY_AFTER_EDIT=off`；TUI / headless / ACP 统一单点解析门值，开启写后验证并配置 `verify.command` 时经完整权限门执行验证；`tansr doctor` 同步展示两项门控的生效值与来源层（四语完备），并在 `context-events.jsonl` 写入脱敏结构化观测行。对你意味着：缺省配置下行为与 0.17.0 一致，可按需安全开启后台预压缩与写后自动验证。迁移：无。",
+        "MCP `notifications/tools/list_changed` 实时目录订阅：stdio 与 Streamable HTTP SSE 传输打通服务端推送的工具清单变更通知，触发单飞与尾部合并的后台 `tools/list` 目录缓存刷新，同时保持当前会话内已冻结工具定义不变以保护提示词缓存前缀。对你意味着：远端 MCP 服务器动态增删工具时本地目录自动保鲜，且不打断当前会话提示缓存。迁移：无。"
+      ],
+      "changed": [
+        "POSIX 与 Windows 统一目录项落盘同步与内嵌 `@tansr/serve` 0.20.1：统一各平台会话日志、检查点与原子配置的父目录落盘同步（提供 `TANSR_FS_DIR_SYNC=off` 单向退路），移除既有调用点的 Windows 早退；同步移除未接线的冗余工厂 `createContextMemoryRuntime`，并就 0.13.0 说明中关于记忆与上下文特性默认接线的表述补记勘误（三项记忆能力自 0.14.0 起经 `memory` 段门控且缺省关，后台预压缩与写后验证自本版起经 `runtimeGates` 门控且缺省关）。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/cli` 0.18.0）已于 2026-12-04 与 `@tansr/sdk` 0.27.0、`@tansr/serve` 0.20.1 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。单文件可执行版（Linux x64 / arm64）已同步上架官方分发点（`https://bash.tansr.com`，ed25519 签名）。"
+    },
     "0.17.0": {
       "date": "2026-12-03",
       "added": [
@@ -309,6 +333,29 @@
     }
   },
   "sdk": {
+    "0.28.0": {
+      "date": "2026-12-08",
+      "added": [
+        "`SdkMcpAttachment` 新增可选 `expandView` 与 MCP 懒展开快照恢复：公开接口 `SdkMcpAttachment` 新增纯加法只读视图 `expandView`，提供 `exportExpandedSnapshot()` 与带定义哈希校验的 `replayExpandedSnapshot()`，支持会话恢复时按原顺序还原已展开的懒加载 MCP 工具定义，缺失或漂移时严格 fail-closed 报错。对你意味着：自托管与嵌入式宿主恢复含懒加载 MCP 工具的会话时可保持工具集与提示词缓存前缀一致。迁移：无（纯加法字段）。",
+        "内嵌运行时升级：以 MIT 许可的 QuickJS-NG WASM 能力型沙箱替换宿主 `node:vm` Codemode 沙箱（零文件系统/网络/环境变量/系统调用能力）；`runtimeGates` 配置加载扩展 `codemode`、`cacheLayout`、`toolSearch` 三键（缺省均关）；直连 `AnthropicAdapter` 新增可选 `coalesceSystemBreakpoints` 系统断点合并开关；MCP Streamable HTTP 支持无状态 HTTP 能力（缺省 `auto`，支持 `TANSR_MCP_HTTP_STATELESS=off` 退路）。对你意味着：升级即获更强隔离的 Codemode、直连系统断点合并与无状态 MCP HTTP 能力，既有公共 API 零破坏。迁移：无。"
+      ],
+      "changed": [
+        "相对 0.27.0 公共导出集保持 683 项、零删除，仅 `SdkMcpAttachment` 新增可选字段 `expandView`。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/sdk` 0.28.0）已于 2026-12-08 与 `@tansr/serve` 0.21.0、`@tansr/cli` 0.19.0 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。"
+    },
+    "0.27.0": {
+      "date": "2026-12-04",
+      "added": [
+        "`LoadedConfig` 新增 `runtimeGates` 运行门控配置段：配置加载结果新增 `runtimeGates`（仅采纳 `user` 与 `managed` 层，忽略项目层与远端组织设置），统一提供 `backgroundCompaction` 与 `verifyAfterEdit` 的生效值与来源层解析，配单向退路环境变量。对你意味着：通过 SDK 读取分层配置的宿主可直接消费统一的运行门控生效状态。迁移：无（纯加法字段）。"
+      ],
+      "changed": [
+        "内嵌内核与 MCP 运行时升级：统一 POSIX / Windows 目录同步助手 `syncDirectory`（配 `TANSR_FS_DIR_SYNC=off` 退路）、增强后台预压缩作废归因与取消用量闭环，并打通 stdio / Streamable HTTP SSE 的 MCP `notifications/tools/list_changed` 后台目录缓存刷新（当前会话内已冻结工具定义不变）；相对 0.26.0 公共导出集保持 683 项、零删除，仅 `LoadedConfig` 新增 `runtimeGates`。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/sdk` 0.27.0）已于 2026-12-04 与 `@tansr/serve` 0.20.1、`@tansr/cli` 0.18.0 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。"
+    },
     "0.26.0": {
       "date": "2026-12-03",
       "added": [
@@ -601,6 +648,27 @@
     }
   },
   "serve": {
+    "0.21.0": {
+      "date": "2026-12-08",
+      "added": [
+        "MCP 懒展开运行期恢复接线：`ServeSessionDriver`、`ServeSessionDriverOptions` 与平台会话装配入口新增纯加法可选 `mcpExpandView`，在运行期检查点持久化已展开 MCP 工具快照并在恢复时按定义哈希严格校验重放（零展开历史检查点零漂移，漂移时 fail-closed 抛 `reconciliation_required`）。对你意味着：展开过懒加载 MCP 工具的共享事务 Serve 会话在跨实例切换或重启恢复时不再误触发对账失败。迁移：无（纯加法字段）。",
+        "审批长等待回合停泊第一阶段（`ownership.turnParking`）：共享事务存储 `createTransactionalServeAgentSessionStore` 新增缺省关闭的可选配置 `ownership.turnParking`（前置 `runtimeRecovery: true`）。工具审批等待超过 `parkAfterMs`（缺省 30 秒）后，运行期经耐久暂停出口释放内存并登记停泊态，支持跨宿主接收 `POST /v2/sessions/:id/permissions/:requestId` 审批决策、中断、关闭与事件重连回放并按需唤醒续跑（含补调 `authorizeTurn`、审批超时静默终局与停泊壳事件序号单调衔接），未启用时主路径零额外停泊查询开销。对你意味着：多实例自托管宿主可在不改任何前端或 SDK 线协议的前提下，显著降低长等待人工审批期间的常驻内存与并发槽占用。迁移：无（缺省关闭）。"
+      ],
+      "changed": [
+        "内嵌 QuickJS-NG WASM Codemode 沙箱与 MCP Streamable HTTP 无状态能力（仍严格走受控出站，配 `TANSR_MCP_HTTP_STATELESS=off` 退路）；相对 0.20.1 公共导出集保持 574 项、零删除（仅 `ServeSessionDriver` 与 `ServeSessionDriverOptions` 加法新增 `mcpExpandView`），会话合同清单 revision 18、统一 API 清单 revision 29、无盘契约与 47 项运行时环境变量表零变化。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/serve` 0.21.0）已于 2026-12-08 与 `@tansr/sdk` 0.28.0、`@tansr/cli` 0.19.0 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。"
+    },
+    "0.20.1": {
+      "date": "2026-12-04",
+      "added": [],
+      "changed": [
+        "内嵌内核目录同步与 MCP `notifications/tools/list_changed` 升级：统一 POSIX / Windows 父目录落盘同步（去除 Windows 早退，配 `TANSR_FS_DIR_SYNC=off` 退路），并打通 stdio 与 Streamable HTTP SSE（含受控出站连接工厂）的 MCP 工具清单变更通知与后台目录缓存刷新（会话内已冻结工具定义不变）。相对 0.20.0 公共导出集（574 项）、会话合同清单、统一 API 清单与 47 项运行时环境变量表全部零变化。对你意味着：自托管部署升级即获更稳健的跨平台落盘一致性与实时 MCP 目录保鲜能力。迁移：无。"
+      ],
+      "fixed": [],
+      "note": "本版 npm 包（`@tansr/serve` 0.20.1）已于 2026-12-04 与 `@tansr/sdk` 0.27.0、`@tansr/cli` 0.18.0 同批发布（`@tansr/protocol` 0.6.0 与 `@tansr/api-client` 0.8.0 零改动沿用）。"
+    },
     "0.20.0": {
       "date": "2026-12-03",
       "added": [

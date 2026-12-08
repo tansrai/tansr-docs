@@ -12,33 +12,33 @@
     "vendoredAt": "2026-11-16"
   },
   "changelog/cli.md": {
-    "source": "tansr-cli@0561e7179fc2:CHANGELOG.md",
-    "revision": 12,
-    "sha256": "c65e55e3cfd0920118438428553a7ab472c30ff0b2dd3b8697deeb4ca4b33ec1",
-    "vendoredAt": "2026-12-03"
+    "source": "tansr-cli@693c96f2a684:CHANGELOG.md",
+    "revision": 13,
+    "sha256": "ead8ae7347f6026a2439011a6f3fe375e88db4c0944b491faeaa54f1c7add87b",
+    "vendoredAt": "2026-12-08"
   },
   "changelog/sdk.md": {
-    "source": "tansr-cli@0561e7179fc2:packages/sdk/CHANGELOG.md",
-    "revision": 16,
-    "sha256": "a3747100ab6df0960ead22242cb3e906e026409cc3b5333fe8c78524a48babcb",
-    "vendoredAt": "2026-12-03"
+    "source": "tansr-cli@693c96f2a684:packages/sdk/CHANGELOG.md",
+    "revision": 17,
+    "sha256": "a6157b54caa0707372c923518dafbde9f9942deb24a68b61004f04200346826e",
+    "vendoredAt": "2026-12-08"
   },
   "changelog/serve.md": {
-    "source": "tansr-cli@0561e7179fc2:packages/server/CHANGELOG.md",
-    "revision": 15,
-    "sha256": "0af71ce69a6d60658bcfd79befdf17cb7f0738edacdbc7c7235e2d9694fe1a06",
-    "vendoredAt": "2026-12-03"
+    "source": "tansr-cli@693c96f2a684:packages/server/CHANGELOG.md",
+    "revision": 16,
+    "sha256": "e5736f41a1ff1ae4e92426a300aa986d3114f60fb88f09596da2a9c72f2ec6a4",
+    "vendoredAt": "2026-12-08"
   },
   "cli-help.json": {
-    "source": "tansr-cli@58c4dba8518e:dist/tansr.mjs",
-    "revision": 11,
-    "sha256": "e0eaea13972118d514e893425a942c1b1df2fd4973749d8e910407cf2a9970e2",
-    "vendoredAt": "2026-12-03"
+    "source": "tansr-cli@693c96f2a684:dist/tansr.mjs",
+    "revision": 12,
+    "sha256": "e2c4744aab24016eaf8440532985306aa48f3d622c3fecbcbe8611ba29ceefa9",
+    "vendoredAt": "2026-12-08"
   },
   "sdk-index.d.ts": {
-    "source": "tansr-cli@58c4dba8518e:packages/sdk/dist/index.d.ts",
-    "revision": 16,
-    "sha256": "39659595ab5790efbe194cf9d2848bdcdbe6490db0ad87fc646b23b1927d42d3",
-    "vendoredAt": "2026-12-03"
+    "source": "tansr-cli@693c96f2a684:packages/sdk/dist/index.d.ts",
+    "revision": 17,
+    "sha256": "684b7f61e2905e956bc8a1bae78cfabd4ac9c69d9bad74368ac88f96cf726761",
+    "vendoredAt": "2026-12-08"
   }
 }

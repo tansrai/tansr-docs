@@ -9,6 +9,20 @@
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.11.0 之前的历史见 git(`git log -- packages/sdk`)。
 `tansr` 命令行 / `serve` 宿主面分别见仓根 `CHANGELOG.md` 与 `packages/server/CHANGELOG.md`(三包同律,`doc/release/README.md`)。
 
+## 0.28.0 — 2026-12-08
+
+已发布（源码 `ff3d1edb`，npm `@tansr/sdk@0.28.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.28.0.md`](../../doc/release/sdk-0.28.0.md)）。相对 `@tansr/sdk@0.27.0` 导出集实测 **+0 / −0 / ~1**（零删除，`SdkMcpAttachment` 新增纯加法可选 `expandView`），按 0.x 规则推进 minor 至 0.28.0。
+
+- **`SdkMcpAttachment` 新增可选 `expandView` 与 MCP 展开快照恢复（CTXOPT-B2-02 / Wave 0 R1）**：公开接口 `SdkMcpAttachment` 新增可选只读视图 `expandView`（暴露 `exportExpandedSnapshot()` 与带 `defHash` 校验的 `replayExpandedSnapshot()`，支持离线缓存哈希一致重建及缺失/漂移 fail-closed `reconciliation_required`）。**对你意味着**：自托管与嵌入式宿主在恢复含懒加载 MCP 工具的会话时可稳定还原已展开工具集并保持提示缓存前缀一致。**迁移**：无（纯加法字段）。
+- **内嵌 `@tansr/kernel` 与 `@tansr/providers` CTXOPT-B2 / CTXOPT-B3 升级**：① 以 MIT 许可的 QuickJS-NG WASM 能力型沙箱替换宿主 `node:vm` Codemode 沙箱（零 FS/网络/env/OS 能力，内联进 `dist/chunks/wasm-assets-*.js`，同步更新 `packages/sdk/NOTICE`）；② `runtimeGates` 配置加载扩展 `codemode`、`cacheLayout`、`toolSearch` 三键（均缺省 `off`），直连 `AnthropicAdapter` 支持 `coalesceSystemBreakpoints`；③ MCP Streamable HTTP 补齐无状态 HTTP 能力与单一方言隔离（缺省 `auto`，配 `TANSR_MCP_HTTP_STATELESS=off` 退路；真实外部无状态服务器互通未取得）；④ 内核查询环新增耐久审批暂停出口以支撑 Serve 回合停泊。**对你意味着**：升级即获更强隔离的 Codemode、直连 Anthropic 系统断点合并与无状态 MCP HTTP 能力，既有 API 零破坏。**迁移**：无。
+
+## 0.27.0 — 2026-12-04
+
+已发布（源码 `59c06a95`，npm `@tansr/sdk@0.27.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.27.0.md`](../../doc/release/sdk-0.27.0.md)）。相对 `@tansr/sdk@0.26.0` 导出集实测 **+0 / −0 / ~1**（零删除，`LoadedConfig` 新增 `runtimeGates: LoadedRuntimeGatesSection`），按 0.x 规则推进 minor 至 0.27.0。
+
+- **`LoadedConfig` 新增 `runtimeGates` 运行门控配置段（CTXOPT-01）**：配置加载产物新增 `runtimeGates`（仅采纳 `user` / `managed` 层，项目层与远端 org settings 忽略/排除），配套 `backgroundCompaction` 与 `verifyAfterEdit` 生效解析单点与单向退路环境变量，同步更新 `cli-settings-paths.json`。**对你意味着**：通过 SDK 读取分层配置的宿主可直接消费统一的运行门控生效状态与来源归因。**迁移**：无（纯加法字段）。
+- **内嵌 `@tansr/kernel` 上下文/落盘与 MCP 运行时升级（CTXOPT-02 / CTXOPT-04 / CTXOPT-MCP-01）**：① 新增经 `executeStructured` 走完整权限门的 `createVerifyAfterEditConfig`、后台预压缩 12 桶作废计数与取消迟到用量防漏防重闭环；② 统一 POSIX / Windows 目录同步助手 `syncDirectory` 并接入 `sessions/log-local-migration.ts` 与 `journal/` 关键写点；③ 打通 MCP `notifications/tools/list_changed`（stdio / Streamable HTTP SSE）单飞+尾部合并后台目录缓存刷新（会话 `catalog`/`toolDefs` 保持冻结）。**对你意味着**：升级即获更可靠的跨平台落盘同步与实时 MCP 目录保鲜能力，既有 API 零破坏。**迁移**：无。
+
 ## 0.26.0 — 2026-12-03
 
 已发布（源码 `d1b59964`，npm `@tansr/sdk@0.26.0` dist-tag `latest`；正式回执见 [`doc/release/sdk-0.26.0.md`](../../doc/release/sdk-0.26.0.md)；git tag `@tansr/sdk@0.26.0` 按 D24 本地留档不推）。相对 `@tansr/sdk@0.25.0` 导出集实测 **+15 / −0 / ~11**（零删除），会话合同 `MANIFEST` 升至 revision 18，OpenAPI 随包契约同步至 `contract-v0.33`，按 0.x 规则推进 minor。

@@ -10,6 +10,20 @@
 (sdk 面见 `packages/sdk/CHANGELOG.md`)。版本号 = `packages/server/package.json`(包目录 `server`,发布名 `@tansr/serve`);
 每条写「变了什么 · 对你意味着什么 · 迁移方式」。0.6.0 之前的历史见 git(`git log -- packages/server`)。
 
+## 0.21.0 — 2026-12-08
+
+已发布（源码 `ff3d1edb`，npm `@tansr/serve@0.21.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.21.0.md`](../../doc/release/serve-0.21.0.md)）。相对 `@tansr/serve@0.20.1` 公共导出集实测 **+0 / −0 / ~2**（零删除，`ServeSessionDriver` 与 `ServeSessionDriverOptions` 新增纯加法可选 `mcpExpandView`；会话合同 `MANIFEST` r18、统一 API `api-manifest` r29、线协议 `contract.ts` 与 47 项 `SERVE_RUNTIME_ENV` 均零变化），按 0.x 规则推进 minor 至 0.21.0。
+
+- **MCP 懒展开运行期恢复全链路接线（CTXOPT-B2-02 / Wave 0 R1）**：`ServeSessionDriver`、`ServeSessionDriverOptions` 与平台装配入口（`platform-session-factory.ts`）接入可选 `mcpExpandView`，在 `AgentRuntimeCheckpoint` 中纯加法持久化 `expandedMcpTools` 并在 `bindRuntimeRecovery` 校验 `defHash` 重放与 `configuration.tools` 逐字节一致（零展开旧检查点零漂移，缺失/漂移严格 fail-closed 抛 `reconciliation_required`）。**对你意味着**：展开过懒加载 MCP 工具的共享事务 Serve 会话在跨实例切换或进程重启后可直接恢复而不再误触发对账失败。**迁移**：无（纯加法字段）。
+- **审批长等待回合停泊第一阶段（CTXOPT-B3-02，RFC-SERVE-PARK-1 Rev 3）**：共享事务存储（`createTransactionalServeAgentSessionStore` `ownership.turnParking`，前置 `runtimeRecovery: true`，缺省关闭）新增可信宿主显式启用的审批长等待回合停泊能力——审批等待超过 `parkAfterMs`（缺省 30 s）后经内核耐久暂停出口让出内存运行期并登记停泊态，支持跨宿主接收 `POST /v2/sessions/:id/permissions/:requestId` 回执、中断、关闭及重连回放并按需唤醒续跑（含补调 `authorizeTurn`、审批有效期 `approvalTtlMs` 读时静默终局、503 正整数 `Retry-After`、停泊壳 `seq` 单调衔接与 SC-14 指标）；未启用 `turnParking` 时主路径零额外停泊 SQL 读。**对你意味着**：多实例自托管宿主可在不改任何前端/SDK 线协议的前提下，按需把长等待人工审批的会话移出内存并支持跨节点无缝续跑。**迁移**：无（缺省关闭）。
+- **内嵌 QuickJS-NG WASM 与 MCP 无状态 HTTP 运行时同步（CTXOPT-B2-01 / CTXOPT-B3-01）**：内嵌 QuickJS-NG WASM Codemode 沙箱（同步更新 `packages/server/NOTICE`）与 MCP Streamable HTTP 无状态能力（仍严格经受控出站，缺省 `auto`，配 `TANSR_MCP_HTTP_STATELESS=off` 退路）。**对你意味着**：无盘 Serve 契约（`PST-SERVE-01`）与公开 HTTP / SSE 合同零破坏的前提下同步获得隔离与协议升级。**迁移**：无。
+
+## 0.20.1 — 2026-12-04
+
+已发布（源码 `59c06a95`，npm `@tansr/serve@0.20.1` dist-tag `latest`；正式回执见 [`doc/release/serve-0.20.1.md`](../../doc/release/serve-0.20.1.md)）。相对 `@tansr/serve@0.20.0` 公共导出集 **+0 / −0 / ~0**（574 项导出、会话合同 `MANIFEST` r18、统一 API `api-manifest` r29 与 47 项 `SERVE_RUNTIME_ENV` 全部零变化；按 0.x 规则为 patch 0.20.1）。
+
+- **内嵌 `@tansr/kernel` 目录同步与 MCP `notifications/tools/list_changed` 升级（CTXOPT-04 / CTXOPT-MCP-01）**：① 统一 POSIX / Windows 目录同步助手 `syncDirectory`（去除 `win32` 早退、Windows 失败降级计数节流、支持 `TANSR_FS_DIR_SYNC=off` 退路）并为 `journal/` 新建引用写点补齐父目录同步；② 打通 MCP stdio 与 Streamable HTTP SSE（含共享 Serve `createControlledMcpConnectFactory` 受控出站）的 `notifications/tools/list_changed` 单飞+尾部合并后台目录刷新（fail-open 不拆连接，会话内 `toolDefs` 恒冻结）。无盘 Serve 契约（`PST-SERVE-01`）与公开 HTTP / SSE 合同零变化。**对你意味着**：自托管 `@tansr/serve` 与 `tansr serve` 在 Windows / POSIX 落盘一致性与远端 MCP 工具清单感知上同步受益。**迁移**：无。
+
 ## 0.20.0 — 2026-12-03
 
 已发布（源码 `d1b59964`，npm `@tansr/serve@0.20.0` dist-tag `latest`；正式回执见 [`doc/release/serve-0.20.0.md`](../../doc/release/serve-0.20.0.md)；git tag `@tansr/serve@0.20.0` 按 D24 本地留档不推）。相对 `@tansr/serve@0.19.0` 公共导出集实测 **+0 / −0 / ~4**（`InputAcceptanceListSchema`、`InputAcceptanceQuerySchema`、`InputAcceptanceReceiptSchema`、`MessagesBodySchema` 随底层 protocol 观测 schema 加法更新；零删除），会话合同 `MANIFEST` 升至 revision 18，统一 API `api-manifest` 升至 revision 29（93 操作），按 0.x 规则推进 minor。

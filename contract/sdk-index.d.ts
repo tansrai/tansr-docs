@@ -9604,6 +9604,10 @@ interface CreateClientOptions {
      * 重签)→ 网络;排队等待发生在重签之前,签名时间戳恒新鲜。缺席零漂移。
      */
     governor?: UpstreamGovernor;
+    /**
+     * CTXOPT-B2-03: 透传给直连 AnthropicAdapter 的 system 断点合并开关（默认 false 零漂移）。
+     */
+    coalesceSystemBreakpoints?: boolean;
 }
 
 /**
@@ -9621,6 +9625,8 @@ interface ProviderRegistryOptions {
     twp?: CreateClientOptions['twp'];
     /** SC-22:上游治理层(进程级一枚),透传给 createClient 包在 fetch 链最外层;缺席零漂移 */
     governor?: CreateClientOptions['governor'];
+    /** CTXOPT-B2-03: 直连 AnthropicAdapter 的 system 断点合并开关（缺省关，零漂移）。 */
+    coalesceSystemBreakpoints?: CreateClientOptions['coalesceSystemBreakpoints'];
 }
 declare class ProviderRegistry {
     #private;
@@ -10977,6 +10983,7 @@ interface BackgroundCompactionStats {
     readonly startedCount: number;
     readonly splicedCount: number;
     readonly staleCount: number;
+    readonly staleByReason: Readonly<Record<BackgroundCompactionStaleReason, number>>;
     readonly failedCount: number;
     readonly abortedCount: number;
     readonly lastStaleReason?: BackgroundCompactionStaleReason;
@@ -14395,6 +14402,381 @@ interface Tool<Args = unknown> {
     execute(args: Args, ctx: ToolContext): Promise<ToolResult>;
 }
 
+/** 受辖来源层(项目层;与 GateDecision.sourceLayer 的项目子集对齐) */
+type ProjectAskSourceLayer = 'projectLocal' | 'projectShared';
+/** 预算耗尽后被拒 ask 的聚合条目(同键合并计数) */
+interface ProjectAskBudgetDeniedEntry {
+    sourceLayer: ProjectAskSourceLayer;
+    rule: string;
+    toolName: string;
+    count: number;
+}
+/** 汇总通报载荷(onExhausted 收到触发时刻快照;summary getter 取实时快照) */
+interface ProjectAskBudgetSummary {
+    /** 实际弹出过的询问数(去重重放与非项目 ask 不计) */
+    promptCount: number;
+    /** exhausted 后被结构性拒绝的 ask 聚合(同键合并) */
+    denied: ProjectAskBudgetDeniedEntry[];
+}
+/** evaluate 三态判定 */
+type ProjectAskBudgetVerdict = {
+    kind: 'proceed';
+} | {
+    kind: 'reuse';
+    answer: 'allow' | 'deny';
+} | {
+    kind: 'exhausted';
+};
+interface ProjectAskAttentionBudgetOptions {
+    /** 会话内实际弹询问的上限;缺省 10,必须为 ≥1 的整数 */
+    maxPrompts?: number;
+    /** 首次越限的一次性汇总通报回调;抛错被吞(通报失败不改判定) */
+    onExhausted?: (summary: ProjectAskBudgetSummary) => void;
+}
+/**
+ * 项目 ask 注意力预算(会话级,与 DispatchingToolExecutor 同生命周期)。
+ * 用法(调度器 ask 分支、askUser 在场时):
+ * evaluate → proceed 则 recordPrompt 后照常询问、答复后 recordAnswer;
+ * reuse 则直接重放答复;exhausted 则 deny-and-continue。
+ */
+declare class ProjectAskAttentionBudget {
+    #private;
+    constructor(options?: ProjectAskAttentionBudgetOptions);
+    /**
+     * 判定一次到达询问面的 ask:
+     * - 非辖域(非项目来源 / 缺 matchedRule)→ proceed(照常询问,不计预算);
+     * - 键已有答复 → reuse(去重命中不耗预算,预算耗尽后同样重放);
+     * - 预算已尽 → exhausted(本次拒绝计入 denied 聚合;首次越限触发通报);
+     * - 其余 → proceed。
+     */
+    evaluate(outcome: GateDecision, toolName: string, reuseAnswer?: boolean): ProjectAskBudgetVerdict;
+    /** 实际弹询问前计数(非辖域 no-op:非项目 ask 不耗预算) */
+    recordPrompt(outcome: GateDecision, toolName: string): void;
+    /** 用户答复后登记去重键(非辖域 no-op) */
+    recordAnswer(outcome: GateDecision, toolName: string, answer: 'allow' | 'deny'): void;
+    /** 实时汇总快照(通报组件随时可取;返回副本,持有方不可反向篡改台账) */
+    get summary(): ProjectAskBudgetSummary;
+}
+
+/**
+ * 决策归因记录(INV-8):每个经权限门**终局解决**的工具调用产出
+ * 一条内部 DecisionRecord——含 allow(此前 allow 无事件不可见,是归因链的
+ * 主缺口);deny/ask 路径与既有 tool.permission.decided 事件并行产记录,
+ * 事件面零改动(不动 protocol 词表;source 细化的事件流版本另走协议评审)。
+ *
+ * 分层定位:本文件属 dispatch 目录,遵守分层铁律不 import permissions/;
+ * 记录携带的是门面(GateDecision)已有信息 + 调用身份 + 目标摘要投影。
+ * 落盘、脱敏(INV-10)、策略快照标识与模式富化由装配层写入器负责
+ * (cli/assembly/decision-records.ts)——内核只产结构,不做 IO。
+ *
+ * 完整率口径(「归因完整率」):分母 = 经门判定且**终局解决**
+ * (allow/deny 落定)的调用;询问期间被中断(Esc/abort)的调用无终局,
+ * 不产记录、不进分母。gateDecision 与 decision 两字段并存可答「门面初判
+ * 是什么、最终谁拍板」:如 gateDecision='ask' + decision='allow' +
+ * source='user' 即用户在对话框放行;gateDecision='allow' + source='user'
+ * 则是引擎会话缓存重放(无对话框),两者可区分。
+ */
+
+/** 单调用决策记录(内核产出形态;落盘富化见装配层写入器) */
+interface ToolDecisionRecord {
+    executionTarget?: ExecutionTarget;
+    callId: string;
+    toolName: string;
+    /** 直接用户审批的实际子代理身份；空意见链不冒充模型背书。 */
+    childAgentId?: string;
+    /** 终局判定(ask 经用户答复/降级/预算重放后的最终值) */
+    decision: 'allow' | 'deny';
+    /**
+     * 终局归因(protocol DecisionSource 词表):门面初判为 allow/deny 时
+     * 即门面 source;ask 经用户答复为 'user',headless 降级为 'policy',
+     * K16 预算重放为 'user'、预算耗尽为 'policy'——与 decided 事件同词。
+     */
+    source: DecisionSource;
+    /** 门面初判(三态;与 decision 并存供归因分辨,见文件头) */
+    gateDecision: 'allow' | 'deny' | 'ask';
+    /** 命中规则所在真实层(透传;规则命中才有) */
+    sourceLayer?: 'policy' | 'projectLocal' | 'projectShared' | 'user';
+    /** 命中规则原文(含 baseline/protected-path/hard-safety 伪规则) */
+    matchedRule?: string;
+    /** 分类器/门面理由(deny-and-continue 的 reason 透传) */
+    reason?: string;
+    /** 目标摘要(参数投影原文;**未脱敏**,写入器落盘前过 redactDeep) */
+    targetSummary?: string;
+    /**
+     * 派生裁决链留痕(INV-D4):子代理 ask 经裁决链时逐级
+     * {adjudicator, verdict, reason, via, elapsedMs};reason **未脱敏**,
+     * 写入器落盘前过 redactDeep(同 targetSummary 纪律)。旧记录无此字段,
+     * 读侧(/explain、doctor)按缺省空态兼容。仅裁决链路径落键。
+     */
+    adjudicationChain?: readonly AdjudicationChainEntry[];
+}
+/**
+ * 记录回调(调度器 onDecision 选项):实现方不得 throw——调度器虽兜底
+ * 吞错,但记录失败应由写入器自身计数上报(stats),不是靠异常。
+ */
+type OnToolDecision = (record: ToolDecisionRecord) => void;
+
+/**
+ * 工具注册表:name → Tool 的注册与查找。
+ *
+ * 未知工具名的处理不在这里 throw:调度器据查找结果直接产出 isError
+ * tool_result(信息给模型,英文),保证查询环不因模型幻觉工具名而崩溃。
+ * 同名重复注册是装配期编程错误,立刻 throw 暴露。
+ */
+
+declare class ToolRegistry {
+    #private;
+    /** 注册工具;同名重复注册直接 throw(装配期编程错误) */
+    register<Args>(tool: Tool<Args>, inherited?: {
+        permission: ToolPermission | undefined;
+    }): void;
+    /**
+     * 移除工具(MCP 单服务器重连需先摘旧桥接工具)。不存在返回 false
+     * 不 throw——清理路径对「已不在」宽容幂等(与 register 的装配期严苛相对)。
+     */
+    unregister(name: string): boolean;
+    /** 可信注册时点的权限快照；缺省与显式 inherit 均沿原权限管道。 */
+    getPermission(name: string): ToolPermission | undefined;
+    get(name: string): Tool | undefined;
+    has(name: string): boolean;
+    /** 已注册工具名(按注册序) */
+    names(): string[];
+    get size(): number;
+}
+
+/**
+ * 文件 pre-image 采集缝(OPT-13):写改类工具执行前,以其 mutatedPathsOf
+ * 声明的路径集调用。实现方(装配层)负责读盘存 checkpoint;不得 throw
+ * (采集失败自行上报,绝不让写工具因采集问题失败)。
+ */
+type CaptureFileCheckpoints = (paths: readonly string[]) => Promise<void> | void;
+/**
+ * TM-12 触达观测缝(doc/38 §4.7 召回二档):每批 execute() 收尾、触达采集
+ * (#collectTouchedFiles,仅非 isError 结果)完成后,以「工具名 × 路径集」
+ * 逐调用回调。旁路观测:回调抛错被吞,绝不影响结果回填;缺省 = 不观测,
+ * 零行为零开销(门关字节零漂移)。
+ */
+interface ToolTouchObservation {
+    toolName: string;
+    paths: readonly string[];
+}
+type OnFilesTouched = (entries: readonly ToolTouchObservation[]) => void;
+/**
+ * 工具后处理/脱敏钩子入参(P2-CTX-1,PI-A17):
+ * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用。
+ */
+interface AfterToolHookInput {
+    readonly call: ProposedToolCall;
+    readonly tool: Tool;
+    readonly result: ToolResult;
+    readonly signal: AbortSignal;
+}
+/**
+ * 工具后处理/脱敏钩子(P2-CTX-1,PI-A17):
+ * 返回替换后的 `ToolResult`,或返回 `void`/`undefined` 表示沿用原 `result`(含原地修改)。
+ * 一致性守卫:若钩子改动了 `content` 但未显式更新 `structuredData`,调度器自动剥除旧
+ * `structuredData`,防止脱敏文本与未脱敏结构化字段失配泄漏。
+ */
+type AfterToolHook = (input: AfterToolHookInput) => ToolResult | void | undefined | Promise<ToolResult | void | undefined>;
+/** 程序化工具调用错误分类码(供 Codemode 等内部编排面消费) */
+type StructuredToolErrorCode = 'permission_denied' | 'invalid_args' | 'unknown_tool' | 'invalid_structured_output' | 'timeout' | 'aborted' | 'execution_error' | 'tool_error';
+/** 单次程序化工具调度的双通道结果(P2-CTX-1,PI-A17) */
+interface StructuredToolExecutionResult {
+    callId: string;
+    toolName: string;
+    /** 喂模标准块(严格仅含 content / isError / artifact,绝不含 structuredData) */
+    block: IRToolResultBlock;
+    /** 模型可见文本投影 */
+    contentText: string;
+    isError: boolean;
+    /** 经 afterTool 一致性守卫与 outputSchema 校验后的机器结构化输出 */
+    structuredData?: unknown;
+    /** outputSchema 校验拦截原因(仅因 outputSchema 不符时存在) */
+    outputValidationError?: string;
+    /** 错误分类码(仅 isError=true 时存在) */
+    errorCode?: StructuredToolErrorCode;
+    durationMs: number;
+}
+/** 批量程序化工具调度的执行结果集合。 */
+interface StructuredBatchExecutionOutcome {
+    results: StructuredToolExecutionResult[];
+    events: EventBody[];
+    touchedFiles?: readonly TouchedFileEntry[];
+    aborted?: boolean;
+}
+/**
+ * 派生裁决链接线:子代理执行器
+ * 专属——ask 终局路由到父裁决链(reject/endorse/escalate 逐级)而非静默降
+ * deny。主代理执行器恒不注入(routeAsk 自然走 user-dialog/floor-deny 现状
+ * 路径)。
+ */
+interface ExecutorAdjudicationOptions {
+    /**
+     * 裁决人链(递归上升)——由近及远:[直接父, 祖父, …]。
+     * 每级持**自己的**派生时点快照(agents/adjudication.ts);escalate 逐级
+     * 上升,任何级 reject 即终局,endorse 直达链顶(default 上报终审 / auto
+     * 半径内就地生效);链尽 = 链顶通道(topAskUser)或地板。
+     */
+    adjudicators: readonly ParentAdjudicator[];
+    /**
+     * 链顶终审通道:装配层询问回调**同一实例**(TUI 弹卡 / K11 挑战投递)。
+     * endorse/escalate 经此上升用户终审(弹卡呈现责任链);缺席 = 链顶无人,
+     * 落 fail-closed 地板。dontAsk「不上升到用户」语义由装配层以
+     * 不注入本位表达(kernel 零模式感知)。
+     */
+    topAskUser?: AskUserCallback;
+    /**
+     * auto 半径内父终审:
+     * **endorse 出口时点**求值(运行时,会话中切模式即时生效)。null = 无
+     * 终审权(default/dontAsk:endorse 恒上报链顶);档位值 = auto 形态,
+     * endorse 仅在该档软化半径内就地生效(半径事实源 = 资格链 SOFTEN_RADIUS,
+     * 换裁决人不换半径;'none' 档半径恒空 = 全额上升)。半径外的 endorse
+     * 自动转 escalate 继续上升(face 是调用属性,逐级同判,链顶恒用户)。
+     * kernel 零模式感知:auto 与门开关的判定在装配层谓词内。
+     */
+    endorseFinalizeTier?: () => EffectiveQualificationTier | null;
+    /**
+     * 分类器软化抑制谓词(裁决位切换的另半场):真值时子代理调用经门
+     * hints 关闭分类器 safe→allow(收紧方向保留)——auto 下自动化裁决位由
+     * 分类器让位父终审,不出现双放行位。装配层以「auto × 门开」表达;缺省 =
+     * 分类器全权(链不可用形态的回退)。
+     */
+    suppressClassifierSoften?: () => boolean;
+    /** 子代理身份(终审弹卡责任链呈现 + 审计) */
+    childAgentId: string;
+    /** 派生时任务标签(弹卡语境) */
+    childDescription: string;
+}
+interface DispatchingToolExecutorOptions {
+    /** 显式严格世界：只有精确工具绑定能执行，缺资源禁止回落宿主。 */
+    executionBoundary?: ToolExecutionBoundary;
+    registry: ToolRegistry;
+    /** ToolContext.cwd;默认 process.cwd() */
+    cwd?: string;
+    /** 并发安全调用的数量上限;默认 8,必须 ≥1 */
+    maxConcurrency?: number;
+    /** 每调用统一硬超时(毫秒);默认 120_000。测试可注入短超时 */
+    defaultTimeoutMs?: number;
+    /**
+     * 硬超时后独占槽(inFlight)的释放宽限(毫秒)。超时即刻回喂
+     * 模型 / 签发 tool.failed(模型面不等),但**槽位**待工具 promise settle 或宽限
+     * 到期二者先至才释放——此前超时即释放,不接 signal 的工具仍在写盘时下一独占
+     * 写工具已启动(交叠写)。宽限到期仍未结束的操作可能与后续读写交叠；本机制不持有
+     * 跨 executor/会话的世界锁，也不终止任意 JS Promise。缺省 TIMEOUT_RELEASE_GRACE_MS;0 = 不等。
+     */
+    timeoutReleaseGraceMs?: number;
+    /**
+     * 权限缝(INV-12,构造期强制):一切工具执行必须过门。直接构造
+     * 缺门抛错;明知无门的场景(纯调度/超时语义等不含权限断言的测试)用
+     * createUnsafeExecutorWithoutGate() 显式绕过。
+     */
+    permissionGate?: PermissionGate;
+    /** 权限询问回调;缺省时 ask 降级为 deny(headless 场景) */
+    askUser?: AskUserCallback;
+    /**
+     * 派生裁决链:注入即 ask 终局优先路由父裁决(routeAsk
+     * 优先序);缺省 = 现状(askUser 有无二分)。仅子代理执行器(subagent-
+     * runner)在特性开启时注入。
+     */
+    adjudication?: ExecutorAdjudicationOptions;
+    /**
+     * 项目 ask 注意力预算:仅辖项目来源
+     * (sourceLayer=projectLocal/projectShared)的 ask——同规则同工具聚合去重、
+     * 会话预算超限转 deny-and-continue。缺省 undefined = 特性关闭,行为与既有
+     * 完全一致。仅在 askUser 在场时参与(headless 降级路径不适用)。
+     */
+    projectAskBudget?: ProjectAskAttentionBudget;
+    /**
+     * 决策归因记录缝(INV-8):每个经门**终局解决**(allow/deny 落定)
+     * 的调用恰回调一次——含 allow(此前 allow 无事件不可见);询问期间被中断
+     * 的调用无终局,不回调。回调抛错被吞(记录失败由写入器自身计数上报)。
+     * 缺省 undefined = 不记录;无门执行器(测试)自然无记录。
+     */
+    onDecision?: OnToolDecision;
+    /**
+     * 文件 checkpoint 采集缝(OPT-13);缺省不采集。await 在工具执行前完成
+     * ——pre-image 必须先于写落盘;写工具本就独占串行,不新增阻塞面。
+     */
+    captureFileCheckpoints?: CaptureFileCheckpoints;
+    /** 时钟注入(durationMs 计算);默认 Date.now */
+    now?: () => number;
+    /**
+     * grep 轮次聚合器;缺省自建(会话级)。持有方 turn 结束经
+     * executor.searchAggregator.snapshot()/drain() 导出(不新增契约事件)。
+     */
+    searchAggregator?: GrepRoundAggregator;
+    /**
+     * TMEM/1 记忆写上下文(TM-2/TM-3;doc/38 §4.2):门开时装配层注入记忆
+     * 目录集与观测回调——透传 ToolContext.memoryWrite(Write/Edit 触发含入
+     * 复核/秘密扫描/写后体检),并使 pre-image 采集守卫启用记忆含入轴。
+     * 缺省 = 门关,一切行为与现状逐字节一致。
+     */
+    memoryWrite?: MemoryWriteContext;
+    /**
+     * TM-12 触达观测缝;仅 autoMemory 门开时由装配层注入(paths 触发召回)。
+     * 缺省 undefined = 不观测,与既有行为逐字节一致。
+     */
+    onFilesTouched?: OnFilesTouched;
+    /**
+     * Q4-6(EW-1)执行世界 fs 缝:注入即换世界——透传 ToolContext.fs(工具
+     * 文件面副作用)并用于 pre-image 采集前的真实目标守卫(与工具同世界)。
+     * 缺省 defaultFs(node:fs/promises 直通薄壳,行为与直用逐字节一致)。
+     * 权限判定(gate.decide)不经此面且恒先于工具 execute(红线 3)。
+     */
+    fs?: FsLike;
+    /**
+     * SC-15:指标注册表注入缝(tansr_kernel_tool_executions_total{result} /
+     * tansr_kernel_tool_duration_ms 写入处)。注入优先,缺省进程级 defaultMetrics
+     * (与 RunQueryOptions.metrics 同律);只计数,零调度逻辑改动。
+     */
+    metrics?: MetricsRegistry;
+    /**
+     * P2-CTX-1(PI-A17):工具执行后处理/脱敏钩子。
+     * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用;
+     * 若钩子改写了 `content` 而未显式提供新的 `structuredData`,自动剥除原 `structuredData`。
+     */
+    afterTool?: AfterToolHook;
+}
+declare class DispatchingToolExecutor implements ToolExecutor {
+    #private;
+    constructor(options: DispatchingToolExecutorOptions);
+    /** grep 轮次聚合器(只读访问点;导出路径见 GrepRoundAggregator 文档) */
+    get searchAggregator(): GrepRoundAggregator;
+    /** 本实例的工具执行 cwd(ToolContext.cwd 同值;装配层核对/回报用) */
+    get cwd(): string;
+    /**
+     * W-1(doc/116 §3.7 D-7 / doc/117 W-1)— 以新 cwd 派生执行器:返回**新实例**,
+     * 本实例零改动(`#cwd` 恒 readonly——「cwd 是构造期常量」的不变量以实例替换而非
+     * 原地赋值守住;装配层在空闲期换掉持有的引用即完成切换)。
+     *
+     * - 共享:registry(同一工具对象;派生后向 registry 注册的工具两侧同见)、
+     *   fileReadState(Read→Edit 漂移校验表;键为绝对规范路径,与 cwd 无关)、
+     *   searchAggregator(会话级 grep 轮次聚合)以及其余全部构造选项(askUser /
+     *   onDecision / captureFileCheckpoints / memoryWrite / fs / metrics …);
+     * - 按新 cwd 重算:ToolContext.cwd、pre-image 采集前的真实目标守卫(checkRealTarget
+     *   工作区双锚)、软化半径判定 classifySoftenFace——三处皆按调用期以 `#cwd` 计算,
+     *   无跨调用缓存,新实例即新锚;
+     * - 权限门:**缺省沿用**同一 gate 对象。sdk / cli 网关皆以构造期 cwd 锚定规则路径与
+     *   工作区快路径(permission.ts「必须与 executor 的 cwd 一致」),装配层须以
+     *   `overrides.permissionGate` 同步换门(引擎实例可复用:compiledByCwd 按 cwd 键、
+     *   分类器窄缓存键含 cwd;会话缓存 recordUserDecision 条目锚定记录时 cwd——绝对规范
+     *   模式,方向收紧不放宽);
+     * - Q4-13 同轮提权名额随新实例复位(切换只在空闲期,下一轮 turnId 本就翻新);
+     * - 无门实例(createUnsafeExecutorWithoutGate 产物)派生仍无门且不再 throw INV-12——
+     *   无门点位在源实例构造时已审计,派生不新增绕过面。
+     */
+    withCwd(cwd: string, overrides?: Pick<DispatchingToolExecutorOptions, 'permissionGate'>): DispatchingToolExecutor;
+    execute(calls: ProposedToolCall[], ctx: ToolExecutionContext): AsyncGenerator<ToolExecutorYield, ToolExecutionOutcome, undefined>;
+    /**
+     * 程序化双通道批量调度入口(P2-CTX-1,PI-A17 / PI-A19):
+     * 与 `execute()` 100% 共享同一套参数预检、权限门、PreToolUse `updatedArgs`、
+     * 提权闸、双槽父裁决链、询问通道、决策审计、`afterTool` 一致性守卫与 `outputSchema` 校验,
+     * 在向模型面回填块(`IRToolResultBlock`)保持纯 `content` 隔离的同时,
+     * 向程序化调用方(如 `Codemode` 嵌套 RPC 桥)返回经校验的 `structuredData` 与错误分类。
+     */
+    executeStructured(calls: ProposedToolCall[], ctx: ToolExecutionContext | ToolContext): Promise<StructuredBatchExecutionOutcome>;
+}
+
 /**
  * 会话待办台账(内存态,不做持久化)。
  *
@@ -15587,381 +15969,6 @@ interface EgressClient {
     checkResolved(url: URL, options?: EgressCheckOptions): Promise<ResolvedAddressCheck>;
     /** 字面量 + 解析两层一次过并取 dispatcher(消费点便捷口;重定向逐跳同调) */
     admit(raw: string, base?: URL, options?: EgressCheckOptions): Promise<EgressAdmission>;
-}
-
-/**
- * 工具注册表:name → Tool 的注册与查找。
- *
- * 未知工具名的处理不在这里 throw:调度器据查找结果直接产出 isError
- * tool_result(信息给模型,英文),保证查询环不因模型幻觉工具名而崩溃。
- * 同名重复注册是装配期编程错误,立刻 throw 暴露。
- */
-
-declare class ToolRegistry {
-    #private;
-    /** 注册工具;同名重复注册直接 throw(装配期编程错误) */
-    register<Args>(tool: Tool<Args>, inherited?: {
-        permission: ToolPermission | undefined;
-    }): void;
-    /**
-     * 移除工具(MCP 单服务器重连需先摘旧桥接工具)。不存在返回 false
-     * 不 throw——清理路径对「已不在」宽容幂等(与 register 的装配期严苛相对)。
-     */
-    unregister(name: string): boolean;
-    /** 可信注册时点的权限快照；缺省与显式 inherit 均沿原权限管道。 */
-    getPermission(name: string): ToolPermission | undefined;
-    get(name: string): Tool | undefined;
-    has(name: string): boolean;
-    /** 已注册工具名(按注册序) */
-    names(): string[];
-    get size(): number;
-}
-
-/** 受辖来源层(项目层;与 GateDecision.sourceLayer 的项目子集对齐) */
-type ProjectAskSourceLayer = 'projectLocal' | 'projectShared';
-/** 预算耗尽后被拒 ask 的聚合条目(同键合并计数) */
-interface ProjectAskBudgetDeniedEntry {
-    sourceLayer: ProjectAskSourceLayer;
-    rule: string;
-    toolName: string;
-    count: number;
-}
-/** 汇总通报载荷(onExhausted 收到触发时刻快照;summary getter 取实时快照) */
-interface ProjectAskBudgetSummary {
-    /** 实际弹出过的询问数(去重重放与非项目 ask 不计) */
-    promptCount: number;
-    /** exhausted 后被结构性拒绝的 ask 聚合(同键合并) */
-    denied: ProjectAskBudgetDeniedEntry[];
-}
-/** evaluate 三态判定 */
-type ProjectAskBudgetVerdict = {
-    kind: 'proceed';
-} | {
-    kind: 'reuse';
-    answer: 'allow' | 'deny';
-} | {
-    kind: 'exhausted';
-};
-interface ProjectAskAttentionBudgetOptions {
-    /** 会话内实际弹询问的上限;缺省 10,必须为 ≥1 的整数 */
-    maxPrompts?: number;
-    /** 首次越限的一次性汇总通报回调;抛错被吞(通报失败不改判定) */
-    onExhausted?: (summary: ProjectAskBudgetSummary) => void;
-}
-/**
- * 项目 ask 注意力预算(会话级,与 DispatchingToolExecutor 同生命周期)。
- * 用法(调度器 ask 分支、askUser 在场时):
- * evaluate → proceed 则 recordPrompt 后照常询问、答复后 recordAnswer;
- * reuse 则直接重放答复;exhausted 则 deny-and-continue。
- */
-declare class ProjectAskAttentionBudget {
-    #private;
-    constructor(options?: ProjectAskAttentionBudgetOptions);
-    /**
-     * 判定一次到达询问面的 ask:
-     * - 非辖域(非项目来源 / 缺 matchedRule)→ proceed(照常询问,不计预算);
-     * - 键已有答复 → reuse(去重命中不耗预算,预算耗尽后同样重放);
-     * - 预算已尽 → exhausted(本次拒绝计入 denied 聚合;首次越限触发通报);
-     * - 其余 → proceed。
-     */
-    evaluate(outcome: GateDecision, toolName: string, reuseAnswer?: boolean): ProjectAskBudgetVerdict;
-    /** 实际弹询问前计数(非辖域 no-op:非项目 ask 不耗预算) */
-    recordPrompt(outcome: GateDecision, toolName: string): void;
-    /** 用户答复后登记去重键(非辖域 no-op) */
-    recordAnswer(outcome: GateDecision, toolName: string, answer: 'allow' | 'deny'): void;
-    /** 实时汇总快照(通报组件随时可取;返回副本,持有方不可反向篡改台账) */
-    get summary(): ProjectAskBudgetSummary;
-}
-
-/**
- * 决策归因记录(INV-8):每个经权限门**终局解决**的工具调用产出
- * 一条内部 DecisionRecord——含 allow(此前 allow 无事件不可见,是归因链的
- * 主缺口);deny/ask 路径与既有 tool.permission.decided 事件并行产记录,
- * 事件面零改动(不动 protocol 词表;source 细化的事件流版本另走协议评审)。
- *
- * 分层定位:本文件属 dispatch 目录,遵守分层铁律不 import permissions/;
- * 记录携带的是门面(GateDecision)已有信息 + 调用身份 + 目标摘要投影。
- * 落盘、脱敏(INV-10)、策略快照标识与模式富化由装配层写入器负责
- * (cli/assembly/decision-records.ts)——内核只产结构,不做 IO。
- *
- * 完整率口径(「归因完整率」):分母 = 经门判定且**终局解决**
- * (allow/deny 落定)的调用;询问期间被中断(Esc/abort)的调用无终局,
- * 不产记录、不进分母。gateDecision 与 decision 两字段并存可答「门面初判
- * 是什么、最终谁拍板」:如 gateDecision='ask' + decision='allow' +
- * source='user' 即用户在对话框放行;gateDecision='allow' + source='user'
- * 则是引擎会话缓存重放(无对话框),两者可区分。
- */
-
-/** 单调用决策记录(内核产出形态;落盘富化见装配层写入器) */
-interface ToolDecisionRecord {
-    executionTarget?: ExecutionTarget;
-    callId: string;
-    toolName: string;
-    /** 直接用户审批的实际子代理身份；空意见链不冒充模型背书。 */
-    childAgentId?: string;
-    /** 终局判定(ask 经用户答复/降级/预算重放后的最终值) */
-    decision: 'allow' | 'deny';
-    /**
-     * 终局归因(protocol DecisionSource 词表):门面初判为 allow/deny 时
-     * 即门面 source;ask 经用户答复为 'user',headless 降级为 'policy',
-     * K16 预算重放为 'user'、预算耗尽为 'policy'——与 decided 事件同词。
-     */
-    source: DecisionSource;
-    /** 门面初判(三态;与 decision 并存供归因分辨,见文件头) */
-    gateDecision: 'allow' | 'deny' | 'ask';
-    /** 命中规则所在真实层(透传;规则命中才有) */
-    sourceLayer?: 'policy' | 'projectLocal' | 'projectShared' | 'user';
-    /** 命中规则原文(含 baseline/protected-path/hard-safety 伪规则) */
-    matchedRule?: string;
-    /** 分类器/门面理由(deny-and-continue 的 reason 透传) */
-    reason?: string;
-    /** 目标摘要(参数投影原文;**未脱敏**,写入器落盘前过 redactDeep) */
-    targetSummary?: string;
-    /**
-     * 派生裁决链留痕(INV-D4):子代理 ask 经裁决链时逐级
-     * {adjudicator, verdict, reason, via, elapsedMs};reason **未脱敏**,
-     * 写入器落盘前过 redactDeep(同 targetSummary 纪律)。旧记录无此字段,
-     * 读侧(/explain、doctor)按缺省空态兼容。仅裁决链路径落键。
-     */
-    adjudicationChain?: readonly AdjudicationChainEntry[];
-}
-/**
- * 记录回调(调度器 onDecision 选项):实现方不得 throw——调度器虽兜底
- * 吞错,但记录失败应由写入器自身计数上报(stats),不是靠异常。
- */
-type OnToolDecision = (record: ToolDecisionRecord) => void;
-
-/**
- * 文件 pre-image 采集缝(OPT-13):写改类工具执行前,以其 mutatedPathsOf
- * 声明的路径集调用。实现方(装配层)负责读盘存 checkpoint;不得 throw
- * (采集失败自行上报,绝不让写工具因采集问题失败)。
- */
-type CaptureFileCheckpoints = (paths: readonly string[]) => Promise<void> | void;
-/**
- * TM-12 触达观测缝(doc/38 §4.7 召回二档):每批 execute() 收尾、触达采集
- * (#collectTouchedFiles,仅非 isError 结果)完成后,以「工具名 × 路径集」
- * 逐调用回调。旁路观测:回调抛错被吞,绝不影响结果回填;缺省 = 不观测,
- * 零行为零开销(门关字节零漂移)。
- */
-interface ToolTouchObservation {
-    toolName: string;
-    paths: readonly string[];
-}
-type OnFilesTouched = (entries: readonly ToolTouchObservation[]) => void;
-/**
- * 工具后处理/脱敏钩子入参(P2-CTX-1,PI-A17):
- * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用。
- */
-interface AfterToolHookInput {
-    readonly call: ProposedToolCall;
-    readonly tool: Tool;
-    readonly result: ToolResult;
-    readonly signal: AbortSignal;
-}
-/**
- * 工具后处理/脱敏钩子(P2-CTX-1,PI-A17):
- * 返回替换后的 `ToolResult`,或返回 `void`/`undefined` 表示沿用原 `result`(含原地修改)。
- * 一致性守卫:若钩子改动了 `content` 但未显式更新 `structuredData`,调度器自动剥除旧
- * `structuredData`,防止脱敏文本与未脱敏结构化字段失配泄漏。
- */
-type AfterToolHook = (input: AfterToolHookInput) => ToolResult | void | undefined | Promise<ToolResult | void | undefined>;
-/** 程序化工具调用错误分类码(供 Codemode 等内部编排面消费) */
-type StructuredToolErrorCode = 'permission_denied' | 'invalid_args' | 'unknown_tool' | 'invalid_structured_output' | 'timeout' | 'aborted' | 'execution_error' | 'tool_error';
-/** 单次程序化工具调度的双通道结果(P2-CTX-1,PI-A17) */
-interface StructuredToolExecutionResult {
-    callId: string;
-    toolName: string;
-    /** 喂模标准块(严格仅含 content / isError / artifact,绝不含 structuredData) */
-    block: IRToolResultBlock;
-    /** 模型可见文本投影 */
-    contentText: string;
-    isError: boolean;
-    /** 经 afterTool 一致性守卫与 outputSchema 校验后的机器结构化输出 */
-    structuredData?: unknown;
-    /** outputSchema 校验拦截原因(仅因 outputSchema 不符时存在) */
-    outputValidationError?: string;
-    /** 错误分类码(仅 isError=true 时存在) */
-    errorCode?: StructuredToolErrorCode;
-    durationMs: number;
-}
-/** 批量程序化工具调度的执行结果集合。 */
-interface StructuredBatchExecutionOutcome {
-    results: StructuredToolExecutionResult[];
-    events: EventBody[];
-    touchedFiles?: readonly TouchedFileEntry[];
-    aborted?: boolean;
-}
-/**
- * 派生裁决链接线:子代理执行器
- * 专属——ask 终局路由到父裁决链(reject/endorse/escalate 逐级)而非静默降
- * deny。主代理执行器恒不注入(routeAsk 自然走 user-dialog/floor-deny 现状
- * 路径)。
- */
-interface ExecutorAdjudicationOptions {
-    /**
-     * 裁决人链(递归上升)——由近及远:[直接父, 祖父, …]。
-     * 每级持**自己的**派生时点快照(agents/adjudication.ts);escalate 逐级
-     * 上升,任何级 reject 即终局,endorse 直达链顶(default 上报终审 / auto
-     * 半径内就地生效);链尽 = 链顶通道(topAskUser)或地板。
-     */
-    adjudicators: readonly ParentAdjudicator[];
-    /**
-     * 链顶终审通道:装配层询问回调**同一实例**(TUI 弹卡 / K11 挑战投递)。
-     * endorse/escalate 经此上升用户终审(弹卡呈现责任链);缺席 = 链顶无人,
-     * 落 fail-closed 地板。dontAsk「不上升到用户」语义由装配层以
-     * 不注入本位表达(kernel 零模式感知)。
-     */
-    topAskUser?: AskUserCallback;
-    /**
-     * auto 半径内父终审:
-     * **endorse 出口时点**求值(运行时,会话中切模式即时生效)。null = 无
-     * 终审权(default/dontAsk:endorse 恒上报链顶);档位值 = auto 形态,
-     * endorse 仅在该档软化半径内就地生效(半径事实源 = 资格链 SOFTEN_RADIUS,
-     * 换裁决人不换半径;'none' 档半径恒空 = 全额上升)。半径外的 endorse
-     * 自动转 escalate 继续上升(face 是调用属性,逐级同判,链顶恒用户)。
-     * kernel 零模式感知:auto 与门开关的判定在装配层谓词内。
-     */
-    endorseFinalizeTier?: () => EffectiveQualificationTier | null;
-    /**
-     * 分类器软化抑制谓词(裁决位切换的另半场):真值时子代理调用经门
-     * hints 关闭分类器 safe→allow(收紧方向保留)——auto 下自动化裁决位由
-     * 分类器让位父终审,不出现双放行位。装配层以「auto × 门开」表达;缺省 =
-     * 分类器全权(链不可用形态的回退)。
-     */
-    suppressClassifierSoften?: () => boolean;
-    /** 子代理身份(终审弹卡责任链呈现 + 审计) */
-    childAgentId: string;
-    /** 派生时任务标签(弹卡语境) */
-    childDescription: string;
-}
-interface DispatchingToolExecutorOptions {
-    /** 显式严格世界：只有精确工具绑定能执行，缺资源禁止回落宿主。 */
-    executionBoundary?: ToolExecutionBoundary;
-    registry: ToolRegistry;
-    /** ToolContext.cwd;默认 process.cwd() */
-    cwd?: string;
-    /** 并发安全调用的数量上限;默认 8,必须 ≥1 */
-    maxConcurrency?: number;
-    /** 每调用统一硬超时(毫秒);默认 120_000。测试可注入短超时 */
-    defaultTimeoutMs?: number;
-    /**
-     * 硬超时后独占槽(inFlight)的释放宽限(毫秒)。超时即刻回喂
-     * 模型 / 签发 tool.failed(模型面不等),但**槽位**待工具 promise settle 或宽限
-     * 到期二者先至才释放——此前超时即释放,不接 signal 的工具仍在写盘时下一独占
-     * 写工具已启动(交叠写)。宽限到期仍未结束的操作可能与后续读写交叠；本机制不持有
-     * 跨 executor/会话的世界锁，也不终止任意 JS Promise。缺省 TIMEOUT_RELEASE_GRACE_MS;0 = 不等。
-     */
-    timeoutReleaseGraceMs?: number;
-    /**
-     * 权限缝(INV-12,构造期强制):一切工具执行必须过门。直接构造
-     * 缺门抛错;明知无门的场景(纯调度/超时语义等不含权限断言的测试)用
-     * createUnsafeExecutorWithoutGate() 显式绕过。
-     */
-    permissionGate?: PermissionGate;
-    /** 权限询问回调;缺省时 ask 降级为 deny(headless 场景) */
-    askUser?: AskUserCallback;
-    /**
-     * 派生裁决链:注入即 ask 终局优先路由父裁决(routeAsk
-     * 优先序);缺省 = 现状(askUser 有无二分)。仅子代理执行器(subagent-
-     * runner)在特性开启时注入。
-     */
-    adjudication?: ExecutorAdjudicationOptions;
-    /**
-     * 项目 ask 注意力预算:仅辖项目来源
-     * (sourceLayer=projectLocal/projectShared)的 ask——同规则同工具聚合去重、
-     * 会话预算超限转 deny-and-continue。缺省 undefined = 特性关闭,行为与既有
-     * 完全一致。仅在 askUser 在场时参与(headless 降级路径不适用)。
-     */
-    projectAskBudget?: ProjectAskAttentionBudget;
-    /**
-     * 决策归因记录缝(INV-8):每个经门**终局解决**(allow/deny 落定)
-     * 的调用恰回调一次——含 allow(此前 allow 无事件不可见);询问期间被中断
-     * 的调用无终局,不回调。回调抛错被吞(记录失败由写入器自身计数上报)。
-     * 缺省 undefined = 不记录;无门执行器(测试)自然无记录。
-     */
-    onDecision?: OnToolDecision;
-    /**
-     * 文件 checkpoint 采集缝(OPT-13);缺省不采集。await 在工具执行前完成
-     * ——pre-image 必须先于写落盘;写工具本就独占串行,不新增阻塞面。
-     */
-    captureFileCheckpoints?: CaptureFileCheckpoints;
-    /** 时钟注入(durationMs 计算);默认 Date.now */
-    now?: () => number;
-    /**
-     * grep 轮次聚合器;缺省自建(会话级)。持有方 turn 结束经
-     * executor.searchAggregator.snapshot()/drain() 导出(不新增契约事件)。
-     */
-    searchAggregator?: GrepRoundAggregator;
-    /**
-     * TMEM/1 记忆写上下文(TM-2/TM-3;doc/38 §4.2):门开时装配层注入记忆
-     * 目录集与观测回调——透传 ToolContext.memoryWrite(Write/Edit 触发含入
-     * 复核/秘密扫描/写后体检),并使 pre-image 采集守卫启用记忆含入轴。
-     * 缺省 = 门关,一切行为与现状逐字节一致。
-     */
-    memoryWrite?: MemoryWriteContext;
-    /**
-     * TM-12 触达观测缝;仅 autoMemory 门开时由装配层注入(paths 触发召回)。
-     * 缺省 undefined = 不观测,与既有行为逐字节一致。
-     */
-    onFilesTouched?: OnFilesTouched;
-    /**
-     * Q4-6(EW-1)执行世界 fs 缝:注入即换世界——透传 ToolContext.fs(工具
-     * 文件面副作用)并用于 pre-image 采集前的真实目标守卫(与工具同世界)。
-     * 缺省 defaultFs(node:fs/promises 直通薄壳,行为与直用逐字节一致)。
-     * 权限判定(gate.decide)不经此面且恒先于工具 execute(红线 3)。
-     */
-    fs?: FsLike;
-    /**
-     * SC-15:指标注册表注入缝(tansr_kernel_tool_executions_total{result} /
-     * tansr_kernel_tool_duration_ms 写入处)。注入优先,缺省进程级 defaultMetrics
-     * (与 RunQueryOptions.metrics 同律);只计数,零调度逻辑改动。
-     */
-    metrics?: MetricsRegistry;
-    /**
-     * P2-CTX-1(PI-A17):工具执行后处理/脱敏钩子。
-     * 在 `tool.execute` 返回后、`outputSchema` 校验与 `IRToolResultBlock` 投影前调用;
-     * 若钩子改写了 `content` 而未显式提供新的 `structuredData`,自动剥除原 `structuredData`。
-     */
-    afterTool?: AfterToolHook;
-}
-declare class DispatchingToolExecutor implements ToolExecutor {
-    #private;
-    constructor(options: DispatchingToolExecutorOptions);
-    /** grep 轮次聚合器(只读访问点;导出路径见 GrepRoundAggregator 文档) */
-    get searchAggregator(): GrepRoundAggregator;
-    /** 本实例的工具执行 cwd(ToolContext.cwd 同值;装配层核对/回报用) */
-    get cwd(): string;
-    /**
-     * W-1(doc/116 §3.7 D-7 / doc/117 W-1)— 以新 cwd 派生执行器:返回**新实例**,
-     * 本实例零改动(`#cwd` 恒 readonly——「cwd 是构造期常量」的不变量以实例替换而非
-     * 原地赋值守住;装配层在空闲期换掉持有的引用即完成切换)。
-     *
-     * - 共享:registry(同一工具对象;派生后向 registry 注册的工具两侧同见)、
-     *   fileReadState(Read→Edit 漂移校验表;键为绝对规范路径,与 cwd 无关)、
-     *   searchAggregator(会话级 grep 轮次聚合)以及其余全部构造选项(askUser /
-     *   onDecision / captureFileCheckpoints / memoryWrite / fs / metrics …);
-     * - 按新 cwd 重算:ToolContext.cwd、pre-image 采集前的真实目标守卫(checkRealTarget
-     *   工作区双锚)、软化半径判定 classifySoftenFace——三处皆按调用期以 `#cwd` 计算,
-     *   无跨调用缓存,新实例即新锚;
-     * - 权限门:**缺省沿用**同一 gate 对象。sdk / cli 网关皆以构造期 cwd 锚定规则路径与
-     *   工作区快路径(permission.ts「必须与 executor 的 cwd 一致」),装配层须以
-     *   `overrides.permissionGate` 同步换门(引擎实例可复用:compiledByCwd 按 cwd 键、
-     *   分类器窄缓存键含 cwd;会话缓存 recordUserDecision 条目锚定记录时 cwd——绝对规范
-     *   模式,方向收紧不放宽);
-     * - Q4-13 同轮提权名额随新实例复位(切换只在空闲期,下一轮 turnId 本就翻新);
-     * - 无门实例(createUnsafeExecutorWithoutGate 产物)派生仍无门且不再 throw INV-12——
-     *   无门点位在源实例构造时已审计,派生不新增绕过面。
-     */
-    withCwd(cwd: string, overrides?: Pick<DispatchingToolExecutorOptions, 'permissionGate'>): DispatchingToolExecutor;
-    execute(calls: ProposedToolCall[], ctx: ToolExecutionContext): AsyncGenerator<ToolExecutorYield, ToolExecutionOutcome, undefined>;
-    /**
-     * 程序化双通道批量调度入口(P2-CTX-1,PI-A17 / PI-A19):
-     * 与 `execute()` 100% 共享同一套参数预检、权限门、PreToolUse `updatedArgs`、
-     * 提权闸、双槽父裁决链、询问通道、决策审计、`afterTool` 一致性守卫与 `outputSchema` 校验,
-     * 在向模型面回填块(`IRToolResultBlock`)保持纯 `content` 隔离的同时,
-     * 向程序化调用方(如 `Codemode` 嵌套 RPC 桥)返回经校验的 `structuredData` 与错误分类。
-     */
-    executeStructured(calls: ProposedToolCall[], ctx: ToolExecutionContext | ToolContext): Promise<StructuredBatchExecutionOutcome>;
 }
 
 declare const JournalManifestSegmentSchema: z.ZodObject<{
@@ -21076,6 +21083,8 @@ type ConfigDiagnosticCode =
  | 'sandbox_section_layer_ignored'
 /** 仅 user/managed 层被尊重的 update 段出现在项目层,忽略(项目层 manifestUrl / channel:none / pinnedVersion 皆可劫持更新链) */
  | 'update_section_layer_ignored'
+/** Runtime gates section declared in a project layer was ignored because only user and managed layers are honored. */
+ | 'runtime_gates_section_layer_ignored'
 /** 键属已退役词表,兼容窗内照常生效(info 级劝导;RFC-U4 迁移单——现仅 permissions.classifier,新词表键随拍板引入后升 warning 携指引) */
  | 'key_deprecated'
 /** 兜底:多轮降级后仍不可用,整体回退内置默认 */
@@ -21366,6 +21375,41 @@ interface LoadedUpdateSection {
     /** 声明了 update 段但被忽略的项目层(优先级降序) */
     ignoredLayers: ConfigLayerName[];
 }
+/** Boolean toggle literal for runtime context gate settings (`'off'` disables, `'on'` enables). */
+type RuntimeGateToggleSetting = 'off' | 'on';
+/** Cache layout runtime gate literal (`'off'` keeps baseline layout, `'stable-prefix'` enables stable-prefix + direct breakpoint coalescing). */
+type RuntimeCacheLayoutSetting = 'off' | 'stable-prefix';
+/** ToolSearch runtime gate literal (`'off'` keeps inline MCP catalog + McpDiscover, `'auto'` enables ToolSearch when lazy catalog meets threshold). */
+type RuntimeToolSearchSetting = 'off' | 'auto';
+/**
+ * Extracted `runtimeGates` configuration section. Only the `user` and `managed`
+ * layers are honored (`managed` takes precedence over `user`); declarations in
+ * project layers are ignored and recorded in `ignoredLayers`.
+ */
+interface LoadedRuntimeGatesSection {
+    /** Background pre-compaction toggle (`managed` > `user`); `undefined` when unset. */
+    backgroundCompaction?: RuntimeGateToggleSetting;
+    /** Layer that supplied `backgroundCompaction` (present when `backgroundCompaction` is set). */
+    backgroundCompactionLayer?: 'managed' | 'user';
+    /** Post-edit verification toggle (`managed` > `user`); `undefined` when unset. */
+    verifyAfterEdit?: RuntimeGateToggleSetting;
+    /** Layer that supplied `verifyAfterEdit` (present when `verifyAfterEdit` is set). */
+    verifyAfterEditLayer?: 'managed' | 'user';
+    /** QuickJS WASM Codemode toggle (`managed` > `user`); `undefined` when unset. */
+    codemode?: RuntimeGateToggleSetting;
+    /** Layer that supplied `codemode` (present when `codemode` is set). */
+    codemodeLayer?: 'managed' | 'user';
+    /** Cache layout mode (`managed` > `user`); `undefined` when unset. */
+    cacheLayout?: RuntimeCacheLayoutSetting;
+    /** Layer that supplied `cacheLayout` (present when `cacheLayout` is set). */
+    cacheLayoutLayer?: 'managed' | 'user';
+    /** Deferred MCP ToolSearch mode (`managed` > `user`); `undefined` when unset. */
+    toolSearch?: RuntimeToolSearchSetting;
+    /** Layer that supplied `toolSearch` (present when `toolSearch` is set). */
+    toolSearchLayer?: 'managed' | 'user';
+    /** Project layers that declared `runtimeGates` and were ignored (highest priority first). */
+    ignoredLayers: ConfigLayerName[];
+}
 /**
  * loadConfig 顶层产物:合并配置 + 按层保留的 permissions + 装配后的 hooks。
  * 契约的原始 permissions / hooks / mcpServers / policy / workspaceTrust 段
@@ -21391,6 +21435,8 @@ interface LoadedConfig extends Omit<MergedTansrConfig, 'permissions' | 'hooks' |
     sandbox: LoadedSandboxSection;
     /** update 段分层抽取产物(user/managed 被尊重,项目层忽略,见 update-section.ts) */
     update: LoadedUpdateSection;
+    /** Extracted `runtimeGates` section (honors `user` and `managed` layers; project layers are ignored). */
+    runtimeGates: LoadedRuntimeGatesSection;
 }
 
 /** stdio 服务器配置(mcpServers 段的 stdio 形态,已经 config.ts 校验) */
@@ -21510,6 +21556,8 @@ interface McpServerEntry {
 interface McpConnectFactoryContext {
     slot: number;
     onEvent: McpEventObserver;
+    /** CTXOPT-MCP-01: 服务端推送 notifications/tools/list_changed 时的通知回调 */
+    onToolsListChanged?: () => void;
 }
 /** 连接工厂注入缝(§六平台链路预留;测试 hermetic 用;第二参可忽略) */
 type McpConnectFactory = (entry: McpServerEntry, context: McpConnectFactoryContext) => Promise<McpConnection>;
@@ -21548,6 +21596,12 @@ interface McpCatalogToolRecord {
     oneLiner: string;
     /** 定义哈希(rug-pull 防线数据面,Δ5) */
     definitionHash: string;
+    /**
+     * CTXOPT-B2-02 (D10 / R3): 可选完整工具描述与 schema 缓存位，用于远端离线且
+     * `definitionHash` 二次校验一致时做只读离线重放恢复；缺席兼容旧缓存文件。
+     */
+    description?: string;
+    inputSchema?: Record<string, unknown>;
 }
 interface McpCatalogServerRecord {
     /** 决策时配置指纹;当前配置指纹不同 → 记录失效,重新发现 */
@@ -21568,6 +21622,37 @@ interface McpCatalogStore {
 interface McpCatalogStoreIo {
     load(): Promise<McpCatalogStore>;
     save(store: McpCatalogStore): Promise<void>;
+}
+
+/**
+ * CTXOPT-B2-02 (D10) — Append-only persisted MCP expansion snapshot & replay contract.
+ *
+ * Records the exact order and definition hash (`computeMcpToolDefinitionHash`) of
+ * dynamically expanded MCP tools so Serve runtime recovery (`bindRuntimeRecovery`)
+ * and session resume can replay expansions deterministically before verifying
+ * `configuration.tools` byte-for-byte — while failing closed (`reconciliation_required`)
+ * on any rug-pull definition drift, removed/disabled server, or unverified offline server.
+ */
+interface PersistedMcpExpansionEntry {
+    readonly server: string;
+    readonly tool: string;
+    readonly bridgedName: string;
+    readonly defHash: string;
+}
+type McpExpansionReplayFailureReason = 'invalid_entry' | 'bridged_name_mismatch' | 'unknown_server' | 'disabled' | 'closed' | 'connect_failed' | 'tool_missing' | 'definition_drift' | 'duplicate_name';
+interface McpExpansionReplayFailure {
+    readonly index: number;
+    readonly entry: PersistedMcpExpansionEntry;
+    readonly reason: McpExpansionReplayFailureReason;
+    readonly message: string;
+    readonly expectedDefHash?: string;
+    readonly actualDefHash?: string;
+}
+interface McpExpansionReplayResult {
+    readonly ok: boolean;
+    readonly replayed: readonly PersistedMcpExpansionEntry[];
+    readonly offlineCached: readonly string[];
+    readonly failure?: McpExpansionReplayFailure;
 }
 
 /** 懒连接状态词(/mcp 呈现与审计的投影源;词表见文件头状态机) */
@@ -21668,12 +21753,20 @@ interface McpExpandView {
     listSearchableTools?(): readonly McpSearchableTool[];
     /** P1-CTX-2:从任意视图继续派生绑定子代理 toolset 的隔离展开视图(可选) */
     forToolset?(toolset: McpToolset): McpExpandView;
+    /** CTXOPT-B2-02 (D10): 按展开先后导出本视图已展开工具的只增快照(可选,兼容手写测试替身) */
+    exportExpandedSnapshot?(): readonly PersistedMcpExpansionEntry[];
+    /** CTXOPT-B2-02 (D10): 按保存序原子校验并重放已展开工具快照(可选,兼容手写测试替身) */
+    replayExpandedSnapshot?(entries: readonly PersistedMcpExpansionEntry[]): Promise<McpExpansionReplayResult>;
 }
 interface McpLazyManager extends McpExpandView {
     /** 目录条目(装配期定格,会话内字节冻结;只含懒加载 server) */
     readonly catalog: readonly McpCatalogServerEntry[];
     /** P1-CTX-2:只读枚举当前全部可按需展开的懒加载 MCP 工具 */
     listSearchableTools(): readonly McpSearchableTool[];
+    /** CTXOPT-B2-02 (D10): 导出主视图只增展开快照 */
+    exportExpandedSnapshot(): readonly PersistedMcpExpansionEntry[];
+    /** CTXOPT-B2-02 (D10): 原子重放并哈希校验已展开工具快照 */
+    replayExpandedSnapshot(entries: readonly PersistedMcpExpansionEntry[]): Promise<McpExpansionReplayResult>;
     /** 确保连接(idle/disconnected/failed → connecting → ready;幂等,单飞) */
     ensureConnected(name: string): Promise<McpEnsureConnectedResult>;
     /** 显式重连(就地重绑不摘 def);未声明名返回 null */
@@ -22877,6 +22970,11 @@ interface SdkMcpAttachment {
      * 缺席时 kernel task-tool 会把 McpDiscover 并入排除集静默摘除(子代理无 MCP 展开面)。
      */
     discoverToolFactory?: (toolset: McpToolset) => Tool;
+    /**
+     * 懒展开快照导出与恢复重放视图（D10）：仅暴露最小双方法，
+     * 供 Serve 运行期检查点落盘与进程重启恢复消费。
+     */
+    expandView?: Pick<McpExpandView, 'exportExpandedSnapshot' | 'replayExpandedSnapshot'>;
 }
 /**
  * 会话装配(assembleTooling 消费):eager 全量展开进会话工具面;lazy
